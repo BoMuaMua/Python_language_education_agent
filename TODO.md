@@ -2,7 +2,7 @@
 
 > 生成时间：2026-12-21
 > 项目：Python_language_education_agent（双环教育模型后端）
-> 当前进度：已完成 实体建模 / 13 张表 / LangChain4j 集成 / 登录注册 + 统一返回体 / 认证补全（JWT）/ 学习会话
+> 当前进度：已完成 实体建模 / 13 张表 / LangChain4j 集成 / 登录注册 + 统一返回体 / 认证补全（JWT）/ 学习会话 / 事件驱动引擎
 
 ---
 
@@ -14,6 +14,7 @@
 | LLM 集成 | LangChain4j 1.0.1 + Agnes-3.0-flash，配置加密加载          | ✅   |
 | 认证     | 注册/登录/状态/登出/改密/当前用户，JWT + 黑名单，SHA-256 密码哈希，角色权限 | ✅   |
 | 学习会话   | LearningSession CRUD + 失败/求助计数 + 披露等级（gaarason ORM）      | ✅   |
+| 事件引擎   | EventService 统一事件记录 + 回放 + 看板统计（gaarason ORM）     | ✅   |
 | 统一返回体  | Result + BusinessException + GlobalExceptionHandler | ✅   |
 | 数据访问   | gaarason ORM (Model + QueryBuilder)，UserModel + UserMapper | ✅   |
 
@@ -40,11 +41,12 @@
 
 ### 三、事件驱动引擎（P0，双环核心）
 
-- [ ] **EventService**：统一事件记录入口（写 event_logs 表）
-- [ ] **内环事件流**：PLAN → EXECUTE → REVEAL → TUTOR → EVALUATE 事件链路
-- [ ] **外环事件流**：EVENT_STREAM → RISK_SCORE → INSIGHT → INTERVENTION_PLAN
-- [ ] **事件回放**：按 session_id 回放完整学习过程
-- [ ] **看板统计**：按事件类型/时间/用户聚合统计接口
+- [x] **EventService**：统一事件记录入口（写 event_logs 表，POST /api/events）
+- [x] **内环事件流**：PLAN → EXECUTE → REVEAL → TUTOR → EVALUATE 事件链路（EventType 枚举 + AgentRole 环节标识）
+- [x] **外环事件流**：EVENT_STREAM → RISK_SCORE → INSIGHT → INTERVENTION_PLAN（同一入口，eventType 区分）
+- [x] **事件回放**：按 session_id 回放完整学习过程（GET /api/events/replay/{sessionId}，时间正序）
+- [x] **看板统计**：按事件类型/时间/用户聚合统计接口（GET /api/events/stats/{sessionId}、GET /api/events/stats/me）
+- [ ] **事件链路自动串联**：会话内 PLAN→EXECUTE→REVEAL→EVALUATE 自动流转（依赖第四部分 AI 教学）
 
 ### 四、AI 教学能力（P1，核心业务）
 
