@@ -2,7 +2,7 @@
 
 > 生成时间：2026-12-21
 > 项目：Python_language_education_agent（双环教育模型后端）
-> 当前进度：已完成 实体建模 / 13 张表 / LangChain4j 集成 / 登录注册 + 统一返回体 / 认证补全（JWT）/ 学习会话 / 事件驱动引擎
+> 当前进度：已完成 实体建模 / 13 张表 / LangChain4j 集成 / 登录注册 + 统一返回体 / 认证补全（JWT）/ 学习会话 / 事件驱动引擎 / AI 教学能力
 
 ---
 
@@ -15,6 +15,7 @@
 | 认证     | 注册/登录/状态/登出/改密/当前用户，JWT + 黑名单，SHA-256 密码哈希，角色权限 | ✅   |
 | 学习会话   | LearningSession CRUD + 失败/求助计数 + 披露等级（gaarason ORM）      | ✅   |
 | 事件引擎   | EventService 统一事件记录 + 回放 + 看板统计（gaarason ORM）     | ✅   |
+| AI 教学   | 代码沙箱 + 语法单元讲解 + 微任务验收 + 风险评分 + 干预方案（gaarason ORM） | ✅   |
 | 统一返回体  | Result + BusinessException + GlobalExceptionHandler | ✅   |
 | 数据访问   | gaarason ORM (Model + QueryBuilder)，UserModel + UserMapper | ✅   |
 
@@ -50,12 +51,12 @@
 
 ### 四、AI 教学能力（P1，核心业务）
 
-- [ ] **代码沙箱运行**：sandbox_runs 表对接（代码提交 → 执行 → stdout/stderr/traceback 回写）
-- [ ] **语法单元讲解**：syntax_units 的 lecture_card / micro_tasks / test_cases 读取与展示
-- [ ] **微任务验收**：test_cases 自动执行与结果判定
+- [x] **代码沙箱运行**：sandbox_runs 表对接（代码提交 → 执行 → stdout/stderr/traceback 回写）
+- [x] **语法单元讲解**：syntax_units 的 lecture_card / micro_tasks / test_cases 读取与展示
+- [x] **微任务验收**：test_cases 自动执行与结果判定
 - [ ] **智能 Tutor**：基于失败次数触发 TUTOR 事件，LLM 生成个性化讲解
-- [ ] **风险评分**：risk_checklists 对接，外环 RISK_SCORE 计算
-- [ ] **干预计划生成**：intervention_plans 对接，LLM 生成干预建议
+- [x] **风险评分**：risk_checklists 对接，外环 RISK_SCORE 计算（RiskService 基于 failCount/helpCount/currentLevel 评分）
+- [x] **干预计划生成**：intervention_plans 对接（CRUD + 下发/完成状态流转，LLM 生成建议留待后续）
 
 ### 五、题库与练习（P1）
 
