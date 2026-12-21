@@ -1,27 +1,85 @@
 package com.python_language_education_agent.entity;
 
-import lombok.AllArgsConstructor;
-import lombok.Data;
-import lombok.NoArgsConstructor;
+import gaarason.database.annotation.Primary;
+import gaarason.database.annotation.Table;
 
-@Data
-@AllArgsConstructor
-@NoArgsConstructor
 // 题库表
+@Table(name = "question_banks")
 public class QuestionBank {
-    private Integer questionId;  // 题目ID
-    private String questionType;  // 题目类型(选择题/填空题/编程题)
-    private String questionContent;  // 题目内容
-    private String questionOptions;  // 题目选项(选择题)
-    private String questionAnswer;  // 题目答案(纯文本,选择/填空)
-    private String questionAnswerJson;  // 结构化答案(JSON,编程题多测试用例,可空)
-    private String questionAnalysis;  // 题目解析
-    private Integer difficulty;  // 难度(1:易,2:中,3:难)
-    private String grammarUnit;  // 所属语法单元(变量/运算/分支/循环/函数/容器/字符串)
-    private String tip1;  // 提示1
-    private String tip2;  // 提示2
-    private String tip3;  // 提示3
-    private String tip4;  // 提示4
-    private Integer suggestionScore;  // 建议题目分数
-    private Integer chapId;  // 章节ID
+
+    @Primary
+    private Integer questionId;
+
+    private String questionType;
+
+    private String questionContent;
+
+    private String questionOptions;
+
+    private String questionAnswer;
+
+    private String questionAnswerJson;
+
+    private String questionAnalysis;
+
+    private Integer difficulty;
+
+    private String grammarUnit;
+
+    private String tip1;
+
+    private String tip2;
+
+    private String tip3;
+
+    private String tip4;
+
+    private Integer suggestionScore;
+
+    private Integer chapId;
+
+    public Integer getQuestionId() { return questionId; }
+    public void setQuestionId(Integer questionId) { this.questionId = questionId; }
+
+    public String getQuestionType() { return questionType; }
+    public void setQuestionType(String questionType) { this.questionType = questionType; }
+
+    public String getQuestionContent() { return questionContent; }
+    public void setQuestionContent(String questionContent) { this.questionContent = questionContent; }
+
+    public String getQuestionOptions() { return questionOptions; }
+    public void setQuestionOptions(String questionOptions) { this.questionOptions = questionOptions; }
+
+    public String getQuestionAnswer() { return questionAnswer; }
+    public void setQuestionAnswer(String questionAnswer) { this.questionAnswer = questionAnswer; }
+
+    public String getQuestionAnswerJson() { return questionAnswerJson; }
+    public void setQuestionAnswerJson(String questionAnswerJson) { this.questionAnswerJson = questionAnswerJson; }
+
+    public String getQuestionAnalysis() { return questionAnalysis; }
+    public void setQuestionAnalysis(String questionAnalysis) { this.questionAnalysis = questionAnalysis; }
+
+    public Integer getDifficulty() { return difficulty; }
+    public void setDifficulty(Integer difficulty) { this.difficulty = difficulty; }
+
+    public String getGrammarUnit() { return grammarUnit; }
+    public void setGrammarUnit(String grammarUnit) { this.grammarUnit = grammarUnit; }
+
+    public String getTip1() { return tip1; }
+    public void setTip1(String tip1) { this.tip1 = tip1; }
+
+    public String getTip2() { return tip2; }
+    public void setTip2(String tip2) { this.tip2 = tip2; }
+
+    public String getTip3() { return tip3; }
+    public void setTip3(String tip3) { this.tip3 = tip3; }
+
+    public String getTip4() { return tip4; }
+    public void setTip4(String tip4) { this.tip4 = tip4; }
+
+    public Integer getSuggestionScore() { return suggestionScore; }
+    public void setSuggestionScore(Integer suggestionScore) { this.suggestionScore = suggestionScore; }
+
+    public Integer getChapId() { return chapId; }
+    public void setChapId(Integer chapId) { this.chapId = chapId; }
 }

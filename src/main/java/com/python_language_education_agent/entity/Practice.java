@@ -1,25 +1,62 @@
 package com.python_language_education_agent.entity;
 
-import lombok.AllArgsConstructor;
-import lombok.Data;
-import lombok.NoArgsConstructor;
+import gaarason.database.annotation.Primary;
+import gaarason.database.annotation.Table;
 
 import java.time.LocalDateTime;
-import java.util.List;
 
-@Data
-@NoArgsConstructor
-@AllArgsConstructor
 // 练习表
+@Table(name = "practices")
 public class Practice {
-    private Integer practiceId;  // 练习ID
-    private Integer chapId;  // 章节ID
-    private Integer courseId;  // 所属课程ID
-    private String practiceName;  // 练习名称
-    private String practiceDescription;  // 练习描述
-    private String questionIds;  // 练习题目ID列表(JSON格式)
-    private Integer score;  // 练习分数
-    private Integer status;  // 练习状态(0:未发布,1:已发布)
-    private Integer questionSetter; // 练习出题人
-    private LocalDateTime deadline;  // 作业截止时间(可空)
+
+    @Primary
+    private Integer practiceId;
+
+    private Integer chapId;
+
+    private Integer courseId;
+
+    private String practiceName;
+
+    private String practiceDescription;
+
+    private String questionIds;
+
+    private Integer score;
+
+    private Integer status;
+
+    private Integer questionSetter;
+
+    private LocalDateTime deadline;
+
+    public Integer getPracticeId() { return practiceId; }
+    public void setPracticeId(Integer practiceId) { this.practiceId = practiceId; }
+
+    public Integer getChapId() { return chapId; }
+    public void setChapId(Integer chapId) { this.chapId = chapId; }
+
+    public Integer getCourseId() { return courseId; }
+    public void setCourseId(Integer courseId) { this.courseId = courseId; }
+
+    public String getPracticeName() { return practiceName; }
+    public void setPracticeName(String practiceName) { this.practiceName = practiceName; }
+
+    public String getPracticeDescription() { return practiceDescription; }
+    public void setPracticeDescription(String practiceDescription) { this.practiceDescription = practiceDescription; }
+
+    public String getQuestionIds() { return questionIds; }
+    public void setQuestionIds(String questionIds) { this.questionIds = questionIds; }
+
+    public Integer getScore() { return score; }
+    public void setScore(Integer score) { this.score = score; }
+
+    public Integer getStatus() { return status; }
+    public void setStatus(Integer status) { this.status = status; }
+
+    public Integer getQuestionSetter() { return questionSetter; }
+    public void setQuestionSetter(Integer questionSetter) { this.questionSetter = questionSetter; }
+
+    public LocalDateTime getDeadline() { return deadline; }
+    public void setDeadline(LocalDateTime deadline) { this.deadline = deadline; }
 }
