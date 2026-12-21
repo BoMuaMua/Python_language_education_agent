@@ -1,17 +1,26 @@
 package com.python_language_education_agent.llm.config;
 
-import lombok.Data;
-
 /**
  * AI 模型配置 (对应 config/ai-config.json)
- * 字段简化为: providerId / displayName / apiBaseUrl / apiProtocol / apiKey / modelName
  */
-@Data
 public class AiConfig {
-    private String providerId;   // 供应商标识
-    private String displayName;  // 显示名称
-    private String apiBaseUrl;   // API 地址
-    private String apiProtocol;  // API 协议 (openai-chat-completions)
-    private String apiKey;       // API 密钥
-    private String modelName;    // 模型名称
+    private String providerId;
+    private String displayName;
+    private String apiBaseUrl;
+    private String apiProtocol;
+    private String apiKey;
+    private String modelName;
+
+    public String getProviderId() { return providerId; }
+    public void setProviderId(String providerId) { this.providerId = providerId; }
+    public String getDisplayName() { return displayName; }
+    public void setDisplayName(String displayName) { this.displayName = displayName; }
+    public String getApiBaseUrl() { return apiBaseUrl; }
+    public void setApiBaseUrl(String apiBaseUrl) { this.apiBaseUrl = apiBaseUrl; }
+    public String getApiProtocol() { return apiProtocol; }
+    public void setApiProtocol(String apiProtocol) { this.apiProtocol = apiProtocol; }
+    public String getApiKey() { return apiKey; }
+    public void setApiKey(String apiKey) { this.apiKey = apiKey; }
+    public String getModelName() { return modelName; }
+    public void setModelName(String modelName) { this.modelName = modelName; }
 }

@@ -43,12 +43,10 @@ CREATE TABLE IF NOT EXISTS python_chaps (
 CREATE TABLE IF NOT EXISTS syntax_units (
   unit_id INT AUTO_INCREMENT PRIMARY KEY COMMENT '语法单元ID',
   unit_name VARCHAR(50) NOT NULL COMMENT '语法单元名称',
-  chap_id INT COMMENT '关联章节ID',
   lecture_card TEXT COMMENT '讲解卡内容',
   micro_tasks TEXT COMMENT '微任务(JSON)',
   test_cases TEXT COMMENT '自动验收用例(JSON)',
-  order_index INT COMMENT '展示顺序',
-  FOREIGN KEY (chap_id) REFERENCES python_chaps(chap_id)
+  order_index INT COMMENT '展示顺序'
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COMMENT='语法单元表';
 
 -- 6. learning_sessions 学习会话表
@@ -144,6 +142,7 @@ CREATE TABLE IF NOT EXISTS event_logs (
   event_id INT AUTO_INCREMENT PRIMARY KEY COMMENT '事件ID',
   user_id INT NOT NULL COMMENT '用户ID',
   event_type VARCHAR(30) NOT NULL COMMENT '事件类型(见EventType枚举)',
+  payload JSON COMMENT '事件负载(JSONB)',
   event_description TEXT COMMENT '事件描述',
   event_time DATETIME DEFAULT CURRENT_TIMESTAMP COMMENT '事件发生时间',
   `timestamp` INT COMMENT '事件时间戳',
