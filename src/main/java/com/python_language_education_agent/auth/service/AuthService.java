@@ -76,6 +76,47 @@ public class AuthService {
     }
 
     /**
+     * 修改密码（需验证旧密码）
+     *
+     * @param userId      用户 ID（从 Token 上下文获取）
+     * @param oldPassword 旧密码
+     * @param newPassword 新密码
+     */
+    public void changePassword(Integer userId, String oldPassword, String newPassword) {
+        if (oldPassword == null || oldPassword.isBlank()) {
+            throw new BusinessException("旧密码不能为空");
+        }
+        if (newPassword == null || newPassword.isBlank()) {
+            throw new BusinessException("新密码不能为空");
+        }
+        if (newPassword.length() < 6) {
+            throw new BusinessException("新密码长度不能少于 6 位");
+        }
+
+        User user = userMapper.findById(userId);
+        if (user == null) {
+            throw new BusinessException(401, "用户不存在");
+        }
+        if (!user.getPassword().equals(hashPassword(oldPassword))) {
+            throw new BusinessException(401, "旧密码错误");
+        }
+
+        user.setPassword(hashPassword(newPassword));
+        userMapper.update(user);
+    }
+
+    /**
+     * 获取用户信息（按 ID）
+     */
+    public User getUserById(Integer userId) {
+        User user = userMapper.findById(userId);
+        if (user == null) {
+            throw new BusinessException(401, "用户不存在");
+        }
+        return user;
+    }
+
+    /**
      * 密码哈希 (SHA-256)
      */
     private String hashPassword(String password) {

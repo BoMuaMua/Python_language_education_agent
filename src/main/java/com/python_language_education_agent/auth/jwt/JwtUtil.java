@@ -19,9 +19,11 @@ public class JwtUtil {
 
     private final JwtProperties jwtProperties;
     private final SecretKey secretKey;
+    private final TokenBlacklist tokenBlacklist;
 
-    public JwtUtil(JwtProperties jwtProperties) {
+    public JwtUtil(JwtProperties jwtProperties, TokenBlacklist tokenBlacklist) {
         this.jwtProperties = jwtProperties;
+        this.tokenBlacklist = tokenBlacklist;
         this.secretKey = Keys.hmacShaKeyFor(jwtProperties.getSecret().getBytes(StandardCharsets.UTF_8));
     }
 
@@ -63,18 +65,28 @@ public class JwtUtil {
     }
 
     /**
-     * 验证 Token
+     * 验证 Token（签名有效、未过期、不在黑名单）
      *
      * @param token JWT Token
      * @return 是否有效
      */
     public boolean validateToken(String token) {
         try {
+            if (tokenBlacklist.contains(token)) {
+                return false;
+            }
             parseToken(token);
             return true;
         } catch (JwtException | IllegalArgumentException e) {
             return false;
         }
+    }
+
+    /**
+     * 将 Token 加入黑名单（登出）
+     */
+    public void invalidateToken(String token) {
+        tokenBlacklist.add(token);
     }
 
     /**

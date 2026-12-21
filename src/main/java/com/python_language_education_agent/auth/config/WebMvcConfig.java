@@ -26,7 +26,8 @@ public class WebMvcConfig implements WebMvcConfigurer {
                 .excludePathPatterns(        // 排除以下路径
                         "/api/auth/login",   // 登录接口
                         "/api/auth/register", // 注册接口
-                        "/api/auth/status"   // 状态查询接口
+                        "/api/auth/status",  // 状态查询接口
+                        "/api/auth/logout"   // 登出接口（Token 已在请求体中，无需拦截）
                 );
     }
 }

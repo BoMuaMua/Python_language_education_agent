@@ -24,9 +24,9 @@
 
 - [x] **JWT Token 签发与校验**：登录成功后签发 token，后续接口用 Authorization: Bearer 携带
 - [x] **拦截器/过滤器**：实现 AuthInterceptor，校验 token 并注入当前用户上下文（UserContext）
-- [ ] **登出接口**：POST /api/auth/logout（token 黑名单或前端丢弃）
-- [ ] **修改密码接口**：PUT /api/auth/password（需验证旧密码）
-- [ ] **用户信息接口**：GET /api/auth/me（返回当前登录用户信息）
+- [x] **登出接口**：POST /api/auth/logout（Token 黑名单，内存实现）
+- [x] **修改密码接口**：PUT /api/auth/password（需验证旧密码）
+- [x] **用户信息接口**：GET /api/auth/me（返回当前登录用户信息）
 - [x] **角色权限**：基于 role 字段做接口级权限控制（学生/教师/管理员），通过 @RequireRole 注解 + role.permission.enabled 开关
 
 ### 二、学习会话模块（P0，核心业务）

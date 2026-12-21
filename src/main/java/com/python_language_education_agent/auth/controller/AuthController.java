@@ -4,6 +4,10 @@ import com.python_language_education_agent.common.Result;
 import com.python_language_education_agent.entity.User;
 import com.python_language_education_agent.auth.service.AuthService;
 import com.python_language_education_agent.auth.jwt.JwtUtil;
+import com.python_language_education_agent.auth.context.UserContext;
+import com.python_language_education_agent.auth.config.JwtProperties;
+import com.python_language_education_agent.common.BusinessException;
+import jakarta.servlet.http.HttpServletRequest;
 import org.springframework.web.bind.annotation.*;
 
 import java.util.HashMap;
@@ -18,10 +22,12 @@ public class AuthController {
 
     private final AuthService authService;
     private final JwtUtil jwtUtil;
+    private final JwtProperties jwtProperties;
 
-    public AuthController(AuthService authService, JwtUtil jwtUtil) {
+    public AuthController(AuthService authService, JwtUtil jwtUtil, JwtProperties jwtProperties) {
         this.authService = authService;
         this.jwtUtil = jwtUtil;
+        this.jwtProperties = jwtProperties;
     }
 
     /**
@@ -72,6 +78,59 @@ public class AuthController {
     }
 
     /**
+     * 登出（Token 加入黑名单）
+     */
+    @PostMapping("/logout")
+    public Result<Void> logout(HttpServletRequest request) {
+        String token = extractToken(request);
+        if (token != null && !token.isEmpty()) {
+            jwtUtil.invalidateToken(token);
+        }
+        return Result.success("登出成功", null);
+    }
+
+    /**
+     * 修改密码（需验证旧密码）
+     */
+    @PutMapping("/password")
+    public Result<Void> changePassword(@RequestBody Map<String, String> request) {
+        UserContext.CurrentUser currentUser = UserContext.getCurrentUser();
+        if (currentUser == null) {
+            throw new BusinessException(401, "未认证");
+        }
+
+        String oldPassword = request.get("oldPassword");
+        String newPassword = request.get("newPassword");
+
+        authService.changePassword(currentUser.getUserId(), oldPassword, newPassword);
+        return Result.success("密码修改成功", null);
+    }
+
+    /**
+     * 当前登录用户信息
+     */
+    @GetMapping("/me")
+    public Result<Map<String, Object>> me() {
+        UserContext.CurrentUser currentUser = UserContext.getCurrentUser();
+        if (currentUser == null) {
+            throw new BusinessException(401, "未认证");
+        }
+
+        User user = authService.getUserById(currentUser.getUserId());
+
+        Map<String, Object> data = new HashMap<>();
+        data.put("userId", user.getUserId());
+        data.put("phone", user.getPhone());
+        data.put("name", user.getName());
+        data.put("age", user.getAge());
+        data.put("gender", user.getGender());
+        data.put("email", user.getEmail());
+        data.put("role", user.getRole());
+
+        return Result.success(data);
+    }
+
+    /**
      * 鉴权状态
      */
     @GetMapping("/status")
@@ -79,5 +138,16 @@ public class AuthController {
         Map<String, Object> data = new HashMap<>();
         data.put("authEnabled", authService.isAuthEnabled());
         return Result.success(data);
+    }
+
+    /**
+     * 从请求头中提取 Token
+     */
+    private String extractToken(HttpServletRequest request) {
+        String header = request.getHeader(jwtProperties.getHeader());
+        if (header != null && header.startsWith(jwtProperties.getPrefix())) {
+            return header.substring(jwtProperties.getPrefix().length());
+        }
+        return null;
     }
 }
