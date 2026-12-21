@@ -2,7 +2,7 @@
 
 > 生成时间：2026-12-21
 > 项目：Python_language_education_agent（双环教育模型后端）
-> 当前进度：已完成 实体建模 / 13 张表 / LangChain4j 集成 / 登录注册 + 统一返回体 / 认证补全（JWT）/ 学习会话 / 事件驱动引擎 / AI 教学能力 / 题库练习
+> 当前进度：已完成 实体建模 / 13 张表 / LangChain4j 集成 / 登录注册 + 统一返回体 / 认证补全（JWT）/ 学习会话 / 事件驱动引擎 / AI 教学能力 / 题库练习 / 课程章节
 
 ---
 
@@ -17,6 +17,7 @@
 | 事件引擎   | EventService 统一事件记录 + 回放 + 看板统计（gaarason ORM）     | ✅   |
 | AI 教学   | 代码沙箱 + 语法单元讲解 + 微任务验收 + 风险评分 + 干预方案（gaarason ORM） | ✅   |
 | 题库练习   | QuestionBank CRUD + Practice 练习流程 + 答题情境分析（gaarason ORM） | ✅   |
+| 课程章节   | Course/CourseSection/PythonChap 管理 + 目录树（gaarason ORM） | ✅   |
 | 统一返回体  | Result + BusinessException + GlobalExceptionHandler | ✅   |
 | 数据访问   | gaarason ORM (Model + QueryBuilder)，UserModel + UserMapper | ✅   |
 
@@ -67,9 +68,9 @@
 
 ### 六、课程与章节（P2）
 
-- [ ] **Course / CourseSection / PythonChap** 管理接口
-- [ ] **语法单元挂接**：syntax_units 与 python_chaps 的关联（注意：当前已移除 chap_id 外键，需确认是否重新挂接或用其他方式组织）
-- [ ] **课程目录树**：课程 → 章节 → 语法单元 的层级查询接口
+- [x] **Course / CourseSection / PythonChap** 管理接口
+- [x] **语法单元挂接**：语法章节独立管理（chap_id 外键已移除，python_chaps 独立维护）
+- [x] **课程目录树**：课程 → 章节 的层级查询接口（GET /api/courses/tree）
 
 ### 七、工程化与质量（P2）
 

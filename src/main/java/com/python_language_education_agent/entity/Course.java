@@ -1,16 +1,30 @@
 package com.python_language_education_agent.entity;
 
-import lombok.AllArgsConstructor;
-import lombok.Data;
-import lombok.NoArgsConstructor;
+import gaarason.database.annotation.Primary;
+import gaarason.database.annotation.Table;
 
-@Data
-@AllArgsConstructor
-@NoArgsConstructor
 // 课程表(8周课程体系编排FR-E-01)
+@Table(name = "courses")
 public class Course {
-    private Integer courseId;  // 课程ID
-    private String courseName;  // 课程名称
-    private Integer courseOrder;  // 课程顺序(8周编排)
-    private String description;  // 课程描述(可空)
+
+    @Primary
+    private Integer courseId;
+
+    private String courseName;
+
+    private Integer courseOrder;
+
+    private String description;
+
+    public Integer getCourseId() { return courseId; }
+    public void setCourseId(Integer courseId) { this.courseId = courseId; }
+
+    public String getCourseName() { return courseName; }
+    public void setCourseName(String courseName) { this.courseName = courseName; }
+
+    public Integer getCourseOrder() { return courseOrder; }
+    public void setCourseOrder(Integer courseOrder) { this.courseOrder = courseOrder; }
+
+    public String getDescription() { return description; }
+    public void setDescription(String description) { this.description = description; }
 }
