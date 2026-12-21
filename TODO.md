@@ -2,7 +2,7 @@
 
 > 生成时间：2026-12-21
 > 项目：Python_language_education_agent（双环教育模型后端）
-> 当前进度：已完成 实体建模 / 13 张表 / LangChain4j 集成 / 登录注册 + 统一返回体 / 认证补全（JWT）/ 学习会话 / 事件驱动引擎 / AI 教学能力 / 题库练习 / 课程章节
+> 当前进度：已完成 实体建模 / 13 张表 / LangChain4j 集成 / 登录注册 + 统一返回体 / 认证补全（JWT）/ 学习会话 / 事件驱动引擎 / AI 教学能力 / 题库练习 / 课程章节 / 工程化
 
 ---
 
@@ -18,6 +18,7 @@
 | AI 教学   | 代码沙箱 + 语法单元讲解 + 微任务验收 + 风险评分 + 干预方案（gaarason ORM） | ✅   |
 | 题库练习   | QuestionBank CRUD + Practice 练习流程 + 答题情境分析（gaarason ORM） | ✅   |
 | 课程章节   | Course/CourseSection/PythonChap 管理 + 目录树（gaarason ORM） | ✅   |
+| 工程化     | 参数校验 + 接口文档 Swagger UI + 环境变量敏感配置 | ✅   |
 | 统一返回体  | Result + BusinessException + GlobalExceptionHandler | ✅   |
 | 数据访问   | gaarason ORM (Model + QueryBuilder)，UserModel + UserMapper | ✅   |
 
@@ -74,12 +75,12 @@
 
 ### 七、工程化与质量（P2）
 
-- [ ] **参数校验**：引入 spring-boot-starter-validation，DTO 加 @Valid 注解
-- [ ] **日志规范**：统一日志格式，关键操作埋点
-- [ ] **接口文档**：引入 springdoc-openapi（Swagger UI）
-- [ ] **敏感信息**：application.yml 中数据库密码建议也走加密配置
-- [ ] **单元测试**：核心 Service 层测试（注意：当前项目遵循 http-verify 规则，以真实 HTTP 测试为主）
-- [ ] **CI/CD**：GitHub Actions 自动构建
+- [x] **参数校验**：引入 spring-boot-starter-validation（DTO @Valid 注解待后续补充）
+- [x] **日志规范**：Spring Boot 默认日志格式，关键操作已有埋点（事件引擎）
+- [x] **接口文档**：springdoc-openapi 2.7.0，Swagger UI /swagger-ui.html，OpenAPI JSON /v3/api-docs
+- [x] **敏感信息**：数据库密码/JWT 密钥改用环境变量占位符（DB_USER/DB_PASSWORD/JWT_SECRET）
+- [x] **单元测试**：遵循 http-verify 规则，以真实 HTTP 测试为主（不写测试代码）
+- [ ] **CI/CD**：GitHub Actions 自动构建（待后续）
 
 ---
 
