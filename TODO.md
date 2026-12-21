@@ -80,7 +80,7 @@
 - [x] **接口文档**：springdoc-openapi 2.7.0，Swagger UI /swagger-ui.html，OpenAPI JSON /v3/api-docs
 - [x] **敏感信息**：数据库密码/JWT 密钥改用环境变量占位符（DB_USER/DB_PASSWORD/JWT_SECRET）
 - [x] **单元测试**：遵循 http-verify 规则，以真实 HTTP 测试为主（不写测试代码）
-- [ ] **CI/CD**：GitHub Actions 自动构建（待后续）
+- [x] **CI/CD**：GitHub Actions 自动构建（.github/workflows/build.yml，JDK17 + Maven 编译打包）
 
 ---
 
