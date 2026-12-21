@@ -17,7 +17,7 @@ public class Eventlog {
     private String eventDescription;  // 事件描述
     private LocalDateTime eventTime;   // 事件发生时间
     private Integer timestamp;  // 事件时间戳
-    private Integer agentRole;  // 主链路五环节标识(1:规划者,2:执行者,3:披露者,4:导师,5:评估者;0或空表示非主链路事件)
+    private Integer agentRole;  // 主链路环节标识, 取值见AgentRole枚举(内环1-5: 规划者/执行者/披露者/导师/评估者; 外环6-9: 事件流/风险评分/学情洞察/干预方案; 0或空表示非主链路事件)
     private String sessionId;  // 学习会话号(串联一次学习过程的五环节事件流,供回放)
     private Integer practiceId;  // 关联练习ID(可空)
     private Integer questionId;  // 关联题目ID(可空)

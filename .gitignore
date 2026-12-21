@@ -1,4 +1,4 @@
-HELP.md
+﻿HELP.md
 target/
 .mvn/wrapper/maven-wrapper.jar
 !**/src/main/**/target/
@@ -31,3 +31,12 @@ build/
 
 ### VS Code ###
 .vscode/
+
+# AI 閰嶇疆鏂囦欢 (瀵嗛挜涓嶈繘浠撳簱)
+config/ai-config.json
+config/ai-config.enc.json
+
+
+# Node
+node_modules/
+

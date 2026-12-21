@@ -55,11 +55,35 @@
             <scope>test</scope>
         </dependency>
 
-<!--        自增依赖-->
+<!--        自增依赖 (与SpringBoot4.0.0不兼容, 暂时注释; 需要时恢复并解决兼容性)-->
+<!--        <dependency>-->
+<!--            <groupId>io.github.gaarason</groupId>-->
+<!--            <artifactId>database-spring-boot-starter</artifactId>-->
+<!--            <version>7.1.3</version>-->
+<!--        </dependency>-->
+
+        <!-- MySQL 驱动 -->
         <dependency>
-            <groupId>io.github.gaarason</groupId>
-            <artifactId>database-spring-boot-starter</artifactId>
-            <version>7.1.3</version>
+            <groupId>com.mysql</groupId>
+            <artifactId>mysql-connector-j</artifactId>
+            <scope>runtime</scope>
+        </dependency>
+
+        <!-- LangChain4j: 语言大模型集成 -->
+        <dependency>
+            <groupId>dev.langchain4j</groupId>
+            <artifactId>langchain4j</artifactId>
+            <version>1.0.1</version>
+        </dependency>
+        <dependency>
+            <groupId>dev.langchain4j</groupId>
+            <artifactId>langchain4j-open-ai</artifactId>
+            <version>1.0.1</version>
+        </dependency>
+        <dependency>
+            <groupId>dev.langchain4j</groupId>
+            <artifactId>langchain4j-spring-boot-starter</artifactId>
+            <version>1.0.1-beta6</version>
         </dependency>
     </dependencies>
 
