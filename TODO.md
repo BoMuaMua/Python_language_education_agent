@@ -2,7 +2,7 @@
 
 > 生成时间：2026-12-21
 > 项目：Python_language_education_agent（双环教育模型后端）
-> 当前进度：已完成 实体建模 / 13 张表 / LangChain4j 集成 / 登录注册 + 统一返回体
+> 当前进度：已完成 实体建模 / 13 张表 / LangChain4j 集成 / 登录注册 + 统一返回体 / 认证补全（JWT）/ 学习会话
 
 ---
 
@@ -12,7 +12,8 @@
 | ------ | --------------------------------------------------- | --- |
 | 数据建模   | 16 个实体类 + 13 张表（schema.sql 与远程库同步）                  | ✅   |
 | LLM 集成 | LangChain4j 1.0.1 + Agnes-3.0-flash，配置加密加载          | ✅   |
-| 认证     | 注册/登录/状态接口，SHA-256 密码哈希，鉴权开关                        | ✅   |
+| 认证     | 注册/登录/状态/登出/改密/当前用户，JWT + 黑名单，SHA-256 密码哈希，角色权限 | ✅   |
+| 学习会话   | LearningSession CRUD + 失败/求助计数 + 披露等级（gaarason ORM）      | ✅   |
 | 统一返回体  | Result + BusinessException + GlobalExceptionHandler | ✅   |
 | 数据访问   | gaarason ORM (Model + QueryBuilder)，UserModel + UserMapper | ✅   |
 
@@ -31,10 +32,11 @@
 
 ### 二、学习会话模块（P0，核心业务）
 
-- [ ] **LearningSession 实体补全字段**：补齐 level(1-4)、fail_count、help_count（截图设计中的上下文披露等级与失败/求助计数）
-- [ ] **会话 CRUD 接口**：创建/查询/更新/结束学习会话
-- [ ] **会话上下文管理**：根据 level 控制 AI 上下文披露粒度（内环核心）
-- [ ] **失败计数与求助计数**：自动累加，触发外环干预阈值判断
+- [x] **LearningSession 实体补全字段**：补齐 level(1-4)、fail_count、help_count（截图设计中的上下文披露等级与失败/求助计数）
+- [x] **会话 CRUD 接口**：创建/查询/更新/结束学习会话（POST /api/sessions、GET /api/sessions、GET /api/sessions/{id}、GET /api/sessions/active、PUT /api/sessions/{id}、POST /{id}/end）
+- [x] **失败计数与求助计数**：自动累加（POST /{id}/fail、POST /{id}/reset-fail、POST /{id}/help）
+- [x] **披露等级管理**：PUT /{id}/level（1-4 校验）
+- [ ] **会话上下文管理**：根据 level 控制 AI 上下文披露粒度（内环核心，依赖第四部分 AI 教学）
 
 ### 三、事件驱动引擎（P0，双环核心）
 
