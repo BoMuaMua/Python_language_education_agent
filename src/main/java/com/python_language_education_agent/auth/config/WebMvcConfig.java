@@ -1,0 +1,32 @@
+package com.python_language_education_agent.auth.config;
+
+import com.python_language_education_agent.auth.interceptor.AuthInterceptor;
+import org.springframework.context.annotation.Configuration;
+import org.springframework.web.servlet.config.annotation.InterceptorRegistry;
+import org.springframework.web.servlet.config.annotation.WebMvcConfigurer;
+
+/**
+ * Web MVC 配置
+ * <p>
+ * 注册认证拦截器
+ */
+@Configuration
+public class WebMvcConfig implements WebMvcConfigurer {
+
+    private final AuthInterceptor authInterceptor;
+
+    public WebMvcConfig(AuthInterceptor authInterceptor) {
+        this.authInterceptor = authInterceptor;
+    }
+
+    @Override
+    public void addInterceptors(InterceptorRegistry registry) {
+        registry.addInterceptor(authInterceptor)
+                .addPathPatterns("/api/**")  // 拦截所有 /api/** 请求
+                .excludePathPatterns(        // 排除以下路径
+                        "/api/auth/login",   // 登录接口
+                        "/api/auth/register", // 注册接口
+                        "/api/auth/status"   // 状态查询接口
+                );
+    }
+}

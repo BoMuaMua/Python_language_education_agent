@@ -8,3 +8,14 @@ spring:
 # 鉴权配置
 auth:
   enabled: true
+# JWT 配置
+jwt:
+  secret: ${JWT_SECRET:your-256-bit-secret-key-change-in-production-must-be-at-least-32-chars}
+  expiration: 86400000  # 24 小时（毫秒）
+  header: Authorization
+  prefix: "Bearer "
+
+# 角色权限配置
+role:
+  permission:
+    enabled: true  # 是否启用角色权限校验

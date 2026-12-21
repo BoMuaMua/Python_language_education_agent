@@ -1,0 +1,97 @@
+# 双环教育智能体 · 开发待办清单
+
+> 生成时间：2026-12-21
+> 项目：Python_language_education_agent（双环教育模型后端）
+> 当前进度：已完成 实体建模 / 13 张表 / LangChain4j 集成 / 登录注册 + 统一返回体
+
+---
+
+## ✅ 已完成
+
+| 模块     | 内容                                                  | 状态  |
+| ------ | --------------------------------------------------- | --- |
+| 数据建模   | 16 个实体类 + 13 张表（schema.sql 与远程库同步）                  | ✅   |
+| LLM 集成 | LangChain4j 1.0.1 + Agnes-3.0-flash，配置加密加载          | ✅   |
+| 认证     | 注册/登录/状态接口，SHA-256 密码哈希，鉴权开关                        | ✅   |
+| 统一返回体  | Result + BusinessException + GlobalExceptionHandler | ✅   |
+| 数据访问   | gaarason ORM (Model + QueryBuilder)，UserModel + UserMapper | ✅   |
+
+---
+
+## 🔲 待开发
+
+### 一、认证模块补全（P0，短期）
+
+- [x] **JWT Token 签发与校验**：登录成功后签发 token，后续接口用 Authorization: Bearer 携带
+- [x] **拦截器/过滤器**：实现 AuthInterceptor，校验 token 并注入当前用户上下文（UserContext）
+- [ ] **登出接口**：POST /api/auth/logout（token 黑名单或前端丢弃）
+- [ ] **修改密码接口**：PUT /api/auth/password（需验证旧密码）
+- [ ] **用户信息接口**：GET /api/auth/me（返回当前登录用户信息）
+- [x] **角色权限**：基于 role 字段做接口级权限控制（学生/教师/管理员），通过 @RequireRole 注解 + role.permission.enabled 开关
+
+### 二、学习会话模块（P0，核心业务）
+
+- [ ] **LearningSession 实体补全字段**：补齐 level(1-4)、fail_count、help_count（截图设计中的上下文披露等级与失败/求助计数）
+- [ ] **会话 CRUD 接口**：创建/查询/更新/结束学习会话
+- [ ] **会话上下文管理**：根据 level 控制 AI 上下文披露粒度（内环核心）
+- [ ] **失败计数与求助计数**：自动累加，触发外环干预阈值判断
+
+### 三、事件驱动引擎（P0，双环核心）
+
+- [ ] **EventService**：统一事件记录入口（写 event_logs 表）
+- [ ] **内环事件流**：PLAN → EXECUTE → REVEAL → TUTOR → EVALUATE 事件链路
+- [ ] **外环事件流**：EVENT_STREAM → RISK_SCORE → INSIGHT → INTERVENTION_PLAN
+- [ ] **事件回放**：按 session_id 回放完整学习过程
+- [ ] **看板统计**：按事件类型/时间/用户聚合统计接口
+
+### 四、AI 教学能力（P1，核心业务）
+
+- [ ] **代码沙箱运行**：sandbox_runs 表对接（代码提交 → 执行 → stdout/stderr/traceback 回写）
+- [ ] **语法单元讲解**：syntax_units 的 lecture_card / micro_tasks / test_cases 读取与展示
+- [ ] **微任务验收**：test_cases 自动执行与结果判定
+- [ ] **智能 Tutor**：基于失败次数触发 TUTOR 事件，LLM 生成个性化讲解
+- [ ] **风险评分**：risk_checklists 对接，外环 RISK_SCORE 计算
+- [ ] **干预计划生成**：intervention_plans 对接，LLM 生成干预建议
+
+### 五、题库与练习（P1）
+
+- [ ] **QuestionBank CRUD**：题库管理接口
+- [ ] **Practice 练习流程**：出题 → 作答 → 判定 → 记录 answering_situations
+- [ ] **答题情境分析**：统计答题正确率、耗时、错误模式
+
+### 六、课程与章节（P2）
+
+- [ ] **Course / CourseSection / PythonChap** 管理接口
+- [ ] **语法单元挂接**：syntax_units 与 python_chaps 的关联（注意：当前已移除 chap_id 外键，需确认是否重新挂接或用其他方式组织）
+- [ ] **课程目录树**：课程 → 章节 → 语法单元 的层级查询接口
+
+### 七、工程化与质量（P2）
+
+- [ ] **参数校验**：引入 spring-boot-starter-validation，DTO 加 @Valid 注解
+- [ ] **日志规范**：统一日志格式，关键操作埋点
+- [ ] **接口文档**：引入 springdoc-openapi（Swagger UI）
+- [ ] **敏感信息**：application.yml 中数据库密码建议也走加密配置
+- [ ] **单元测试**：核心 Service 层测试（注意：当前项目遵循 http-verify 规则，以真实 HTTP 测试为主）
+- [ ] **CI/CD**：GitHub Actions 自动构建
+
+---
+
+## 📌 技术债 / 注意事项
+
+1. **schema.sql 与远程库已同步**：event_logs.payload 已加，syntax_units.chap_id 已移除
+2. **event_logs 旧字段未清理**：仍保留 event_description/event_time/timestamp/agent_role/practice_id/question_id，后续可考虑清理或保留兼容
+3. **gaarason ORM 已启用**：数据访问统一用 gaarason Model + QueryBuilder（UserModel 注册为 @Component，@Lazy 注入 GaarasonDataSource 打破循环依赖），新增 Mapper 沿用此模式
+7. **JWT 认证已实现**：jjwt 0.11.5，登录签发 Token，AuthInterceptor 校验并注入 UserContext，@RequireRole 注解做角色权限控制，auth.enabled / role.permission.enabled 双开关
+4. **Lombok 不可靠**：实体/返回体使用显式 getter/setter（SB4 编译期失效教训）
+5. **Spring Boot 3.4.1**：已从 4.0.0 降级（gaarason 兼容性），starter 名用 web/jdbc/test
+6. **敏感配置**：config/ai-config.json 与 .enc.json 不进仓库，.gitignore 已拦截
+
+---
+
+## 🎯 建议开发顺序
+
+```
+认证补全(JWT) → 学习会话 → 事件引擎 → AI教学能力 → 题库练习 → 课程章节 → 工程化
+```
+
+每个模块完成后：真实 HTTP 测试 → 提交 → 推送 → 微信通知。

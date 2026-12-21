@@ -1,87 +1,104 @@
 package com.python_language_education_agent.mapper;
 
 import com.python_language_education_agent.entity.User;
-import org.springframework.jdbc.core.JdbcTemplate;
-import org.springframework.jdbc.core.RowMapper;
+import gaarason.database.appointment.AggregatesType;
+import gaarason.database.contract.eloquent.Record;
+import gaarason.database.contract.eloquent.RecordList;
 import org.springframework.stereotype.Repository;
 
-import java.sql.ResultSet;
-import java.sql.SQLException;
 import java.time.LocalDateTime;
+import java.util.Collections;
 import java.util.List;
 
 /**
- * 用户数据访问 (JdbcTemplate)
+ * 用户数据访问 (gaarason ORM)
+ * <p>
+ * 所有数据库操作通过 gaarason Model / QueryBuilder 完成，
+ * 不再使用 JdbcTemplate 手写 SQL。
  */
 @Repository
 public class UserMapper {
 
-    private final JdbcTemplate jdbcTemplate;
+    private final UserModel userModel;
 
-    private final RowMapper<User> rowMapper = (ResultSet rs, int rowNum) -> {
-        User user = new User();
-        user.setUserId(rs.getInt("user_id"));
-        user.setPhone(rs.getString("phone"));
-        user.setName(rs.getString("name"));
-        user.setAge(rs.getObject("age", Integer.class));
-        user.setGender(rs.getObject("gender", Integer.class));
-        user.setEmail(rs.getString("email"));
-        user.setRole(rs.getObject("role", Integer.class));
-        user.setPassword(rs.getString("password"));
-        user.setCreateTime(rs.getObject("create_time", LocalDateTime.class));
-        return user;
-    };
-
-    public UserMapper(JdbcTemplate jdbcTemplate) {
-        this.jdbcTemplate = jdbcTemplate;
+    public UserMapper(UserModel userModel) {
+        this.userModel = userModel;
     }
 
+    /**
+     * 按手机号查找用户
+     */
     public User findByPhone(String phone) {
-        String sql = "SELECT * FROM users WHERE phone = ?";
-        List<User> users = jdbcTemplate.query(sql, rowMapper, phone);
-        return users.isEmpty() ? null : users.get(0);
+        Record<User, Integer> record = userModel.newQuery()
+                .where("phone", phone)
+                .first();
+        return record != null ? record.toObject() : null;
     }
 
+    /**
+     * 按邮箱查找用户
+     */
     public User findByEmail(String email) {
-        String sql = "SELECT * FROM users WHERE email = ?";
-        List<User> users = jdbcTemplate.query(sql, rowMapper, email);
-        return users.isEmpty() ? null : users.get(0);
+        Record<User, Integer> record = userModel.newQuery()
+                .where("email", email)
+                .first();
+        return record != null ? record.toObject() : null;
     }
 
+    /**
+     * 按主键查找用户
+     */
     public User findById(Integer userId) {
-        String sql = "SELECT * FROM users WHERE user_id = ?";
-        List<User> users = jdbcTemplate.query(sql, rowMapper, userId);
-        return users.isEmpty() ? null : users.get(0);
+        Record<User, Integer> record = userModel.find(userId);
+        return record != null ? record.toObject() : null;
     }
 
+    /**
+     * 查找所有用户
+     */
     public List<User> findAll() {
-        String sql = "SELECT * FROM users";
-        return jdbcTemplate.query(sql, rowMapper);
+        RecordList<User, Integer> records = userModel.newQuery().get();
+        if (records == null || records.isEmpty()) {
+            return Collections.emptyList();
+        }
+        return records.toObjectList();
     }
 
+    /**
+     * 插入用户，返回生成的主键
+     */
     public Integer insert(User user) {
         user.setCreateTime(LocalDateTime.now());
-        String sql = "INSERT INTO users (phone, name, age, gender, email, role, password, create_time) VALUES (?, ?, ?, ?, ?, ?, ?, ?)";
-        jdbcTemplate.update(sql, user.getPhone(), user.getName(), user.getAge(), user.getGender(),
-                user.getEmail(), user.getRole(), user.getPassword(), user.getCreateTime());
-        return user.getUserId();
+        Record<User, Integer> record = userModel.create(user);
+        // create() 自动回填主键到实体
+        return record.getEntity().getUserId();
     }
 
+    /**
+     * 更新用户（按主键）
+     */
     public int update(User user) {
-        String sql = "UPDATE users SET phone = ?, name = ?, age = ?, gender = ?, email = ?, role = ?, password = ? WHERE user_id = ?";
-        return jdbcTemplate.update(sql, user.getPhone(), user.getName(), user.getAge(), user.getGender(),
-                user.getEmail(), user.getRole(), user.getPassword(), user.getUserId());
+        Record<User, Integer> record = userModel.update(user);
+        return record != null ? 1 : 0;
     }
 
+    /**
+     * 手机号是否已存在
+     */
     public boolean existsByPhone(String phone) {
-        String sql = "SELECT COUNT(*) FROM users WHERE phone = ?";
-        Integer count = jdbcTemplate.queryForObject(sql, Integer.class, phone);
+        Long count = userModel.newQuery()
+                .where("phone", phone)
+                .aggregate(AggregatesType.count, "user_id");
         return count != null && count > 0;
     }
 
+    /**
+     * 邮箱是否已存在
+     */
     public boolean existsByEmail(String email) {
-        String sql = "SELECT COUNT(*) FROM users WHERE email = ?";
-        Integer count = jdbcTemplate.queryForObject(sql, Integer.class, email);
+        Long count = userModel.newQuery()
+                .where("email", email)
+                .aggregate(AggregatesType.count, "user_id");
         return count != null && count > 0;
     }
 }

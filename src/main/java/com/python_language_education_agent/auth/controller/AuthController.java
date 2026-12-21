@@ -3,6 +3,7 @@ package com.python_language_education_agent.auth.controller;
 import com.python_language_education_agent.common.Result;
 import com.python_language_education_agent.entity.User;
 import com.python_language_education_agent.auth.service.AuthService;
+import com.python_language_education_agent.auth.jwt.JwtUtil;
 import org.springframework.web.bind.annotation.*;
 
 import java.util.HashMap;
@@ -16,9 +17,11 @@ import java.util.Map;
 public class AuthController {
 
     private final AuthService authService;
+    private final JwtUtil jwtUtil;
 
-    public AuthController(AuthService authService) {
+    public AuthController(AuthService authService, JwtUtil jwtUtil) {
         this.authService = authService;
+        this.jwtUtil = jwtUtil;
     }
 
     /**
@@ -55,11 +58,15 @@ public class AuthController {
 
         User user = authService.login(phone, password);
 
+        // 生成 JWT Token
+        String token = jwtUtil.generateToken(user.getUserId(), user.getPhone(), user.getRole());
+
         Map<String, Object> data = new HashMap<>();
         data.put("userId", user.getUserId());
         data.put("phone", user.getPhone());
         data.put("name", user.getName());
         data.put("role", user.getRole());
+        data.put("token", token);
 
         return Result.success("登录成功", data);
     }
