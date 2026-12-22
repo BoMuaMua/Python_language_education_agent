@@ -6,7 +6,7 @@ import org.springframework.boot.SpringApplication;
 import org.springframework.boot.autoconfigure.SpringBootApplication;
 
 @SpringBootApplication
-@GaarasonDatabaseScan("com.python_language_education_agent.mapper")
+@GaarasonDatabaseScan({"com.python_language_education_agent.course.mapper","com.python_language_education_agent.practice.mapper","com.python_language_education_agent.question.mapper","com.python_language_education_agent.event.mapper","com.python_language_education_agent.session.mapper","com.python_language_education_agent.risk.mapper","com.python_language_education_agent.sandbox.mapper","com.python_language_education_agent.user.mapper"})
 @Slf4j
 public class PythonLanguageEducationAgentApplication {
 

@@ -1,11 +1,11 @@
 package com.python_language_education_agent.llm.controller;
 
 import lombok.extern.slf4j.Slf4j;
-import com.python_language_education_agent.entity.vo.ChatVo;
-import com.python_language_education_agent.entity.vo.ChatWithSystemVo;
-import com.python_language_education_agent.entity.vo.ReviewCodeVo;
-import com.python_language_education_agent.entity.vo.AnalyzeStudentVo;
-import com.python_language_education_agent.entity.vo.GenerateLectureCardVo;
+import com.python_language_education_agent.llm.entity.vo.ChatVo;
+import com.python_language_education_agent.llm.entity.vo.ChatWithSystemVo;
+import com.python_language_education_agent.llm.entity.vo.ReviewCodeVo;
+import com.python_language_education_agent.llm.entity.vo.AnalyzeStudentVo;
+import com.python_language_education_agent.llm.entity.vo.GenerateLectureCardVo;
 import com.python_language_education_agent.llm.service.LlmService;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.web.bind.annotation.*;

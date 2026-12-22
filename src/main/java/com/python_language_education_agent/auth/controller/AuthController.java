@@ -2,10 +2,10 @@ package com.python_language_education_agent.auth.controller;
 
 import lombok.extern.slf4j.Slf4j;
 import com.python_language_education_agent.common.Result;
-import com.python_language_education_agent.entity.User;
-import com.python_language_education_agent.entity.vo.RegisterVo;
-import com.python_language_education_agent.entity.vo.LoginVo;
-import com.python_language_education_agent.entity.vo.ChangePasswordVo;
+import com.python_language_education_agent.user.entity.User;
+import com.python_language_education_agent.auth.entity.vo.RegisterVo;
+import com.python_language_education_agent.auth.entity.vo.LoginVo;
+import com.python_language_education_agent.auth.entity.vo.ChangePasswordVo;
 import com.python_language_education_agent.auth.service.AuthService;
 import com.python_language_education_agent.auth.jwt.JwtUtil;
 import com.python_language_education_agent.auth.context.UserContext;

@@ -2,8 +2,8 @@ package com.python_language_education_agent.auth.service;
 
 import lombok.extern.slf4j.Slf4j;
 import com.python_language_education_agent.common.BusinessException;
-import com.python_language_education_agent.entity.User;
-import com.python_language_education_agent.mapper.UserMapper;
+import com.python_language_education_agent.user.entity.User;
+import com.python_language_education_agent.user.mapper.UserMapper;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Service;
 

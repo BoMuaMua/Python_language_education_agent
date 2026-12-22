@@ -1,7 +1,7 @@
 package com.python_language_education_agent.llm.controller;
 
 import lombok.extern.slf4j.Slf4j;
-import com.python_language_education_agent.entity.vo.ChatVo;
+import com.python_language_education_agent.llm.entity.vo.ChatVo;
 import dev.langchain4j.model.chat.ChatModel;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.lang.Nullable;
