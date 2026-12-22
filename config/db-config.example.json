@@ -1,0 +1,10 @@
+{
+  "jdbcUrl": "",
+  "username": "",
+  "password": "",
+  "driverClassName": "com.mysql.cj.jdbc.Driver",
+  "redisHost": "",
+  "redisPort": 6379,
+  "redisPassword": "",
+  "redisDatabase": 0
+}
