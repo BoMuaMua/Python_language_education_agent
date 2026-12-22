@@ -8,7 +8,6 @@ import com.python_language_education_agent.sandbox.entity.SandboxRun;
 import com.python_language_education_agent.sandbox.entity.SyntaxUnit;
 import com.python_language_education_agent.sandbox.entity.vo.RunCodeVo;
 import com.python_language_education_agent.sandbox.entity.vo.VerifyCodeVo;
-import com.python_language_education_agent.sandbox.mapper.SyntaxUnitMapper;
 import com.python_language_education_agent.sandbox.service.SandboxService;
 import org.springframework.web.bind.annotation.*;
 
@@ -26,11 +25,9 @@ import java.util.stream.Collectors;
 public class SandboxController {
 
     private final SandboxService service;
-    private final SyntaxUnitMapper unitMapper;
 
-    public SandboxController(SandboxService service, SyntaxUnitMapper unitMapper) {
+    public SandboxController(SandboxService service) {
         this.service = service;
-        this.unitMapper = unitMapper;
     }
 
     /**
@@ -95,7 +92,7 @@ public class SandboxController {
     public Result<List<Map<String, Object>>> listUnits() {
         log.info("SandboxController.listUnits 事件流: 进入");
         Result<List<Map<String, Object>>> result; // 事件流日志临时变量
-        List<SyntaxUnit> units = unitMapper.findAll();
+        List<SyntaxUnit> units = service.listUnits();
         result = Result.success(units.stream().map(this::toUnitMap).collect(Collectors.toList()));
         log.info("SandboxController.listUnits 事件流: 返回, 结果: " + result);
         return result;

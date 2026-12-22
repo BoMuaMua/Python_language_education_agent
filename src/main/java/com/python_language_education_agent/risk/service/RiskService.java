@@ -1,5 +1,8 @@
 package com.python_language_education_agent.risk.service;
 
+import com.fasterxml.jackson.core.type.TypeReference;
+import com.python_language_education_agent.common.redis.CacheKeys;
+import com.python_language_education_agent.common.redis.RedisUtil;
 import lombok.extern.slf4j.Slf4j;
 import com.python_language_education_agent.common.BusinessException;
 import com.python_language_education_agent.risk.entity.InterventionPlan;
@@ -28,11 +31,13 @@ public class RiskService {
     private final RiskChecklistMapper riskMapper;
     private final InterventionPlanMapper planMapper;
     private final LearningSessionMapper sessionMapper;
+    private final RedisUtil redisUtil;
 
-    public RiskService(RiskChecklistMapper riskMapper, InterventionPlanMapper planMapper, LearningSessionMapper sessionMapper) {
+    public RiskService(RiskChecklistMapper riskMapper, InterventionPlanMapper planMapper, LearningSessionMapper sessionMapper, RedisUtil redisUtil) {
         this.riskMapper = riskMapper;
         this.planMapper = planMapper;
         this.sessionMapper = sessionMapper;
+        this.redisUtil = redisUtil;
     }
 
     /**
@@ -49,6 +54,13 @@ public class RiskService {
     public Map<String, Object> assessRisk(Integer studentId) {
         log.info("RiskService.assessRisk 事件流: 进入, studentId=" + studentId);
         Map<String, Object> __logResult; // 事件流日志临时变量
+        // 先查 Redis 缓存，命中直接返回；未命中查 MySQL 后写入缓存
+        String cacheKey = CacheKeys.riskAssess(studentId);
+        Map<String, Object> cached = redisUtil.getCache(cacheKey, Map.class);
+        if (cached != null) {
+            log.info("RiskService.assessRisk 事件流: 返回, 结果: 缓存命中");
+            return cached;
+        }
         List<LearningSession> sessions = sessionMapper.findByUserId(studentId);
         List<Map<String, Object>> riskItems = new ArrayList<>();
         int totalScore = 0;
@@ -104,6 +116,7 @@ public class RiskService {
         result.put("riskLevel", riskLevel);
         result.put("riskLevelName", riskLevelName);
         result.put("riskItems", riskItems);
+        redisUtil.putCache(cacheKey, result);
         __logResult = result;
         log.info("RiskService.assessRisk 事件流: 返回, 结果: " + __logResult);
         return __logResult;
@@ -132,6 +145,9 @@ public class RiskService {
         checklist.setRiskDetail(riskDetail);
         checklist.setCreateTime(LocalDateTime.now());
         result = riskMapper.insert(checklist);
+        // 写操作：废弃该方案与该学生的风险清单缓存，防止脏数据
+        redisUtil.evict(CacheKeys.riskPlanRisks(planId));
+        redisUtil.evict(CacheKeys.riskStudentRisks(studentId));
         log.info("RiskService.recordRisk 事件流: 返回, 结果: " + result);
         return result;
     }
@@ -145,7 +161,15 @@ public class RiskService {
         if (planId == null || planId <= 0) {
             throw new BusinessException("干预方案 ID 无效");
         }
+        // 先查 Redis 缓存，命中直接返回；未命中查 MySQL 后写入缓存
+        String cacheKey = CacheKeys.riskPlanRisks(planId);
+        List<RiskChecklist> cached = redisUtil.getCache(cacheKey, new TypeReference<List<RiskChecklist>>() {});
+        if (cached != null) {
+            log.info("RiskService.getPlanRisks 事件流: 返回, 结果: 缓存命中");
+            return cached;
+        }
         result = riskMapper.findByPlanId(planId);
+        redisUtil.putCache(cacheKey, result);
         log.info("RiskService.getPlanRisks 事件流: 返回, 结果: " + result);
         return result;
     }
@@ -159,7 +183,15 @@ public class RiskService {
         if (studentId == null || studentId <= 0) {
             throw new BusinessException("学生 ID 无效");
         }
+        // 先查 Redis 缓存，命中直接返回；未命中查 MySQL 后写入缓存
+        String cacheKey = CacheKeys.riskStudentRisks(studentId);
+        List<RiskChecklist> cached = redisUtil.getCache(cacheKey, new TypeReference<List<RiskChecklist>>() {});
+        if (cached != null) {
+            log.info("RiskService.getStudentRisks 事件流: 返回, 结果: 缓存命中");
+            return cached;
+        }
         result = riskMapper.findByStudentId(studentId);
+        redisUtil.putCache(cacheKey, result);
         log.info("RiskService.getStudentRisks 事件流: 返回, 结果: " + result);
         return result;
     }
@@ -187,6 +219,9 @@ public class RiskService {
         plan.setStatus(0);
         plan.setCreateTime(LocalDateTime.now());
         result = planMapper.insert(plan);
+        // 写操作：废弃该学生与教师的干预计划列表缓存，防止脏数据
+        redisUtil.evict(CacheKeys.riskStudentPlans(studentId));
+        redisUtil.evict(CacheKeys.riskTeacherPlans(teacherId));
         log.info("RiskService.createPlan 事件流: 返回, 结果: " + result);
         return result;
     }
@@ -208,6 +243,10 @@ public class RiskService {
         }
         plan.setStatus(1);
         planMapper.update(plan);
+        // 写操作：废弃该方案详情与学生/教师计划列表缓存，防止脏数据
+        redisUtil.evict(CacheKeys.riskPlan(planId));
+        redisUtil.evict(CacheKeys.riskStudentPlans(plan.getStudentId()));
+        redisUtil.evict(CacheKeys.riskTeacherPlans(plan.getTeacherId()));
     }
 
     /**
@@ -227,6 +266,10 @@ public class RiskService {
         }
         plan.setStatus(2);
         planMapper.update(plan);
+        // 写操作：废弃该方案详情与学生/教师计划列表缓存，防止脏数据
+        redisUtil.evict(CacheKeys.riskPlan(planId));
+        redisUtil.evict(CacheKeys.riskStudentPlans(plan.getStudentId()));
+        redisUtil.evict(CacheKeys.riskTeacherPlans(plan.getTeacherId()));
     }
 
     /**
@@ -235,10 +278,18 @@ public class RiskService {
     public InterventionPlan getPlan(Integer planId) {
         log.info("RiskService.getPlan 事件流: 进入, planId=" + planId);
         InterventionPlan result; // 事件流日志临时变量
+        // 先查 Redis 缓存，命中直接返回；未命中查 MySQL 后写入缓存
+        String cacheKey = CacheKeys.riskPlan(planId);
+        InterventionPlan cached = redisUtil.getCache(cacheKey, InterventionPlan.class);
+        if (cached != null) {
+            log.info("RiskService.getPlan 事件流: 返回, 结果: 缓存命中");
+            return cached;
+        }
         InterventionPlan plan = planMapper.findByPlanId(planId);
         if (plan == null) {
             throw new BusinessException("干预方案不存在");
         }
+        redisUtil.putCache(cacheKey, plan);
         result = plan;
         log.info("RiskService.getPlan 事件流: 返回, 结果: " + result);
         return result;
@@ -250,7 +301,15 @@ public class RiskService {
     public List<InterventionPlan> getStudentPlans(Integer studentId) {
         log.info("RiskService.getStudentPlans 事件流: 进入, studentId=" + studentId);
         List<InterventionPlan> result; // 事件流日志临时变量
+        // 先查 Redis 缓存，命中直接返回；未命中查 MySQL 后写入缓存
+        String cacheKey = CacheKeys.riskStudentPlans(studentId);
+        List<InterventionPlan> cached = redisUtil.getCache(cacheKey, new TypeReference<List<InterventionPlan>>() {});
+        if (cached != null) {
+            log.info("RiskService.getStudentPlans 事件流: 返回, 结果: 缓存命中");
+            return cached;
+        }
         result = planMapper.findByStudentId(studentId);
+        redisUtil.putCache(cacheKey, result);
         log.info("RiskService.getStudentPlans 事件流: 返回, 结果: " + result);
         return result;
     }
@@ -261,7 +320,15 @@ public class RiskService {
     public List<InterventionPlan> getTeacherPlans(Integer teacherId) {
         log.info("RiskService.getTeacherPlans 事件流: 进入, teacherId=" + teacherId);
         List<InterventionPlan> result; // 事件流日志临时变量
+        // 先查 Redis 缓存，命中直接返回；未命中查 MySQL 后写入缓存
+        String cacheKey = CacheKeys.riskTeacherPlans(teacherId);
+        List<InterventionPlan> cached = redisUtil.getCache(cacheKey, new TypeReference<List<InterventionPlan>>() {});
+        if (cached != null) {
+            log.info("RiskService.getTeacherPlans 事件流: 返回, 结果: 缓存命中");
+            return cached;
+        }
         result = planMapper.findByTeacherId(teacherId);
+        redisUtil.putCache(cacheKey, result);
         log.info("RiskService.getTeacherPlans 事件流: 返回, 结果: " + result);
         return result;
     }

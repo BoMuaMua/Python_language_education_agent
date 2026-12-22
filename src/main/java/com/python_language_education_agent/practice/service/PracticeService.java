@@ -1,5 +1,8 @@
 package com.python_language_education_agent.practice.service;
 
+import com.fasterxml.jackson.core.type.TypeReference;
+import com.python_language_education_agent.common.redis.CacheKeys;
+import com.python_language_education_agent.common.redis.RedisUtil;
 import lombok.extern.slf4j.Slf4j;
 import com.python_language_education_agent.common.BusinessException;
 import com.python_language_education_agent.practice.entity.AnsweringSituationOfExercises;
@@ -26,11 +29,13 @@ public class PracticeService {
     private final PracticeMapper practiceMapper;
     private final QuestionBankMapper questionMapper;
     private final AnsweringSituationMapper situationMapper;
+    private final RedisUtil redisUtil;
 
-    public PracticeService(PracticeMapper practiceMapper, QuestionBankMapper questionMapper, AnsweringSituationMapper situationMapper) {
+    public PracticeService(PracticeMapper practiceMapper, QuestionBankMapper questionMapper, AnsweringSituationMapper situationMapper, RedisUtil redisUtil) {
         this.practiceMapper = practiceMapper;
         this.questionMapper = questionMapper;
         this.situationMapper = situationMapper;
+        this.redisUtil = redisUtil;
     }
 
     /**
@@ -50,6 +55,8 @@ public class PracticeService {
             practice.setStatus(0);
         }
         result = practiceMapper.insert(practice);
+        // 写操作：废弃练习模块缓存，防止脏数据
+        redisUtil.evictByPrefix(CacheKeys.PRACTICE_PREFIX);
         log.info("PracticeService.createPractice 事件流: 返回, 结果: " + result);
         return result;
     }
@@ -60,10 +67,18 @@ public class PracticeService {
     public Practice getPractice(Integer practiceId) {
         log.info("PracticeService.getPractice 事件流: 进入, practiceId=" + practiceId);
         Practice result; // 事件流日志临时变量
+        // 先查 Redis 缓存，命中直接返回；未命中查 MySQL 后写入缓存
+        String cacheKey = CacheKeys.practiceDetail(practiceId);
+        Practice cached = redisUtil.getCache(cacheKey, Practice.class);
+        if (cached != null) {
+            log.info("PracticeService.getPractice 事件流: 返回, 结果: 缓存命中");
+            return cached;
+        }
         Practice practice = practiceMapper.findByPracticeId(practiceId);
         if (practice == null) {
             throw new BusinessException("练习不存在");
         }
+        redisUtil.putCache(cacheKey, practice);
         result = practice;
         log.info("PracticeService.getPractice 事件流: 返回, 结果: " + result);
         return result;
@@ -86,6 +101,8 @@ public class PracticeService {
         }
         practice.setStatus(1);
         practiceMapper.update(practice);
+        // 写操作：废弃练习模块缓存，防止脏数据
+        redisUtil.evictByPrefix(CacheKeys.PRACTICE_PREFIX);
     }
 
     /**
@@ -95,16 +112,40 @@ public class PracticeService {
         log.info("PracticeService.listPractices 事件流: 进入, questionSetter=" + questionSetter + ", status=" + status);
         List<Practice> result; // 事件流日志临时变量
         if (questionSetter != null) {
+            // 先查 Redis 缓存，命中直接返回；未命中查 MySQL 后写入缓存
+            String cacheKey = CacheKeys.practiceList(questionSetter, null);
+            List<Practice> cached = redisUtil.getCache(cacheKey, new TypeReference<List<Practice>>() {});
+            if (cached != null) {
+                log.info("PracticeService.listPractices 事件流: 返回, 结果: 缓存命中");
+                return cached;
+            }
             result = practiceMapper.findByQuestionSetter(questionSetter);
+            redisUtil.putCache(cacheKey, result);
             log.info("PracticeService.listPractices 事件流: 返回, 结果: " + result);
             return result;
         }
         if (status != null) {
+            // 先查 Redis 缓存，命中直接返回；未命中查 MySQL 后写入缓存
+            String cacheKey = CacheKeys.practiceList(null, status);
+            List<Practice> cached = redisUtil.getCache(cacheKey, new TypeReference<List<Practice>>() {});
+            if (cached != null) {
+                log.info("PracticeService.listPractices 事件流: 返回, 结果: 缓存命中");
+                return cached;
+            }
             result = practiceMapper.findByStatus(status);
+            redisUtil.putCache(cacheKey, result);
             log.info("PracticeService.listPractices 事件流: 返回, 结果: " + result);
             return result;
         }
+        // 先查 Redis 缓存，命中直接返回；未命中查 MySQL 后写入缓存
+        String cacheKey = CacheKeys.practiceList(null, null);
+        List<Practice> cached = redisUtil.getCache(cacheKey, new TypeReference<List<Practice>>() {});
+        if (cached != null) {
+            log.info("PracticeService.listPractices 事件流: 返回, 结果: 缓存命中");
+            return cached;
+        }
         result = practiceMapper.findAll();
+        redisUtil.putCache(cacheKey, result);
         log.info("PracticeService.listPractices 事件流: 返回, 结果: " + result);
         return result;
     }
@@ -119,8 +160,16 @@ public class PracticeService {
         if (practice == null) {
             throw new BusinessException("练习不存在");
         }
+        // 先查 Redis 缓存，命中直接返回；未命中查 MySQL 后写入缓存
+        String cacheKey = CacheKeys.practiceQuestions(practiceId);
+        List<QuestionBank> cached = redisUtil.getCache(cacheKey, new TypeReference<List<QuestionBank>>() {});
+        if (cached != null) {
+            log.info("PracticeService.getPracticeQuestions 事件流: 返回, 结果: 缓存命中");
+            return cached;
+        }
         List<Integer> ids = parseQuestionIds(practice.getQuestionIds());
         result = questionMapper.findByIds(ids);
+        redisUtil.putCache(cacheKey, result);
         log.info("PracticeService.getPracticeQuestions 事件流: 返回, 结果: " + result);
         return result;
     }
@@ -162,6 +211,8 @@ public class PracticeService {
         situation.setAttemptNo((int) situationMapper.countByUserIdAndExerciseId(userId, practiceId) + 1);
         situation.setErrorType(errorType);
         Integer situationId = situationMapper.insert(situation);
+        // 写操作：废弃该用户该练习的报告缓存，防止脏数据
+        redisUtil.evict(CacheKeys.practiceReport(userId, practiceId));
 
         Map<String, Object> result = new LinkedHashMap<>();
         result.put("answeringSituationId", situationId);
@@ -182,6 +233,13 @@ public class PracticeService {
     public Map<String, Object> getPracticeReport(Integer userId, Integer practiceId) {
         log.info("PracticeService.getPracticeReport 事件流: 进入, userId=" + userId + ", practiceId=" + practiceId);
         Map<String, Object> result; // 事件流日志临时变量
+        // 先查 Redis 缓存，命中直接返回；未命中查 MySQL 后写入缓存
+        String cacheKey = CacheKeys.practiceReport(userId, practiceId);
+        Map<String, Object> cached = redisUtil.getCache(cacheKey, Map.class);
+        if (cached != null) {
+            log.info("PracticeService.getPracticeReport 事件流: 返回, 结果: 缓存命中");
+            return cached;
+        }
         List<AnsweringSituationOfExercises> situations = situationMapper.findByUserIdAndExerciseId(userId, practiceId);
 
         long total = situations.size();
@@ -204,6 +262,7 @@ public class PracticeService {
         report.put("accuracy", Math.round(accuracy * 100) / 100.0);
         report.put("errorPatterns", errorPatterns);
         result = report;
+        redisUtil.putCache(cacheKey, result);
         log.info("PracticeService.getPracticeReport 事件流: 返回, 结果: " + result);
         return result;
     }

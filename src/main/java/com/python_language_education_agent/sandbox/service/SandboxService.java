@@ -1,5 +1,8 @@
 package com.python_language_education_agent.sandbox.service;
 
+import com.fasterxml.jackson.core.type.TypeReference;
+import com.python_language_education_agent.common.redis.CacheKeys;
+import com.python_language_education_agent.common.redis.RedisUtil;
 import lombok.extern.slf4j.Slf4j;
 import com.python_language_education_agent.common.BusinessException;
 import com.python_language_education_agent.sandbox.entity.SandboxRun;
@@ -10,8 +13,11 @@ import org.springframework.stereotype.Service;
 
 import java.io.BufferedReader;
 import java.io.InputStreamReader;
+import java.nio.charset.StandardCharsets;
+import java.security.MessageDigest;
 import java.util.ArrayList;
 import java.util.HashMap;
+import java.util.HexFormat;
 import java.util.List;
 import java.util.Map;
 import java.util.concurrent.TimeUnit;
@@ -25,10 +31,12 @@ public class SandboxService {
 
     private final SandboxRunMapper runMapper;
     private final SyntaxUnitMapper unitMapper;
+    private final RedisUtil redisUtil;
 
-    public SandboxService(SandboxRunMapper runMapper, SyntaxUnitMapper unitMapper) {
+    public SandboxService(SandboxRunMapper runMapper, SyntaxUnitMapper unitMapper, RedisUtil redisUtil) {
         this.runMapper = runMapper;
         this.unitMapper = unitMapper;
+        this.redisUtil = redisUtil;
     }
 
     /**
@@ -68,6 +76,9 @@ public class SandboxService {
         // 执行代码
         executeCode(run);
         result = runMapper.findByRunId(runId);
+        // 写操作：废弃该会话与该用户的运行记录列表缓存，防止脏数据
+        redisUtil.evict(CacheKeys.sandboxSession(sessionId));
+        redisUtil.evict(CacheKeys.sandboxUser(userId));
         log.info("SandboxService.submitCode 事件流: 返回, 结果: " + result);
         return result;
     }
@@ -145,10 +156,18 @@ public class SandboxService {
     public SandboxRun getRun(Integer runId) {
         log.info("SandboxService.getRun 事件流: 进入, runId=" + runId);
         SandboxRun result; // 事件流日志临时变量
+        // 先查 Redis 缓存，命中直接返回；未命中查 MySQL 后写入缓存
+        String cacheKey = CacheKeys.sandboxRun(runId);
+        SandboxRun cached = redisUtil.getCache(cacheKey, SandboxRun.class);
+        if (cached != null) {
+            log.info("SandboxService.getRun 事件流: 返回, 结果: 缓存命中");
+            return cached;
+        }
         SandboxRun run = runMapper.findByRunId(runId);
         if (run == null) {
             throw new BusinessException(404, "运行记录不存在");
         }
+        redisUtil.putCache(cacheKey, run);
         result = run;
         log.info("SandboxService.getRun 事件流: 返回, 结果: " + result);
         return result;
@@ -160,7 +179,15 @@ public class SandboxService {
     public List<SandboxRun> getSessionRuns(String sessionId) {
         log.info("SandboxService.getSessionRuns 事件流: 进入, sessionId=" + sessionId);
         List<SandboxRun> result; // 事件流日志临时变量
+        // 先查 Redis 缓存，命中直接返回；未命中查 MySQL 后写入缓存
+        String cacheKey = CacheKeys.sandboxSession(sessionId);
+        List<SandboxRun> cached = redisUtil.getCache(cacheKey, new TypeReference<List<SandboxRun>>() {});
+        if (cached != null) {
+            log.info("SandboxService.getSessionRuns 事件流: 返回, 结果: 缓存命中");
+            return cached;
+        }
         result = runMapper.findBySessionId(sessionId);
+        redisUtil.putCache(cacheKey, result);
         log.info("SandboxService.getSessionRuns 事件流: 返回, 结果: " + result);
         return result;
     }
@@ -171,7 +198,15 @@ public class SandboxService {
     public List<SandboxRun> getUserRuns(Integer userId) {
         log.info("SandboxService.getUserRuns 事件流: 进入, userId=" + userId);
         List<SandboxRun> result; // 事件流日志临时变量
+        // 先查 Redis 缓存，命中直接返回；未命中查 MySQL 后写入缓存
+        String cacheKey = CacheKeys.sandboxUser(userId);
+        List<SandboxRun> cached = redisUtil.getCache(cacheKey, new TypeReference<List<SandboxRun>>() {});
+        if (cached != null) {
+            log.info("SandboxService.getUserRuns 事件流: 返回, 结果: 缓存命中");
+            return cached;
+        }
         result = runMapper.findByUserId(userId);
+        redisUtil.putCache(cacheKey, result);
         log.info("SandboxService.getUserRuns 事件流: 返回, 结果: " + result);
         return result;
     }
@@ -182,6 +217,13 @@ public class SandboxService {
     public Map<String, Object> getUnitLecture(Integer unitId) {
         log.info("SandboxService.getUnitLecture 事件流: 进入, unitId=" + unitId);
         Map<String, Object> __logResult; // 事件流日志临时变量
+        // 先查 Redis 缓存，命中直接返回；未命中查 MySQL 后写入缓存
+        String cacheKey = CacheKeys.sandboxUnit(unitId);
+        Map<String, Object> cached = redisUtil.getCache(cacheKey, Map.class);
+        if (cached != null) {
+            log.info("SandboxService.getUnitLecture 事件流: 返回, 结果: 缓存命中");
+            return cached;
+        }
         SyntaxUnit unit = unitMapper.findByUnitId(unitId);
         if (unit == null) {
             throw new BusinessException(404, "语法单元不存在");
@@ -194,6 +236,7 @@ public class SandboxService {
         result.put("microTasks", unit.getMicroTasks());
         result.put("testCases", unit.getTestCases());
         result.put("orderIndex", unit.getOrderIndex());
+        redisUtil.putCache(cacheKey, result);
         __logResult = result;
         log.info("SandboxService.getUnitLecture 事件流: 返回, 结果: " + __logResult);
         return __logResult;
@@ -217,6 +260,14 @@ public class SandboxService {
         List<Map<String, Object>> cases = parseTestCases(unit.getTestCases());
         if (cases.isEmpty()) {
             throw new BusinessException("该语法单元暂无测试用例");
+        }
+
+        // 先查 Redis 缓存（按单元+代码哈希），命中直接返回；未命中执行验收后写入缓存
+        String cacheKey = CacheKeys.sandboxVerify(unitId, sha256Hex(code));
+        Map<String, Object> cached = redisUtil.getCache(cacheKey, Map.class);
+        if (cached != null) {
+            log.info("SandboxService.verifyMicroTask 事件流: 返回, 结果: 缓存命中");
+            return cached;
         }
 
         List<Map<String, Object>> results = new ArrayList<>();
@@ -275,9 +326,41 @@ public class SandboxService {
         summary.put("failed", cases.size() - passed);
         summary.put("allPassed", passed == cases.size());
         summary.put("results", results);
+        redisUtil.putCache(cacheKey, summary);
         __logResult = summary;
         log.info("SandboxService.verifyMicroTask 事件流: 返回, 结果: " + __logResult);
         return __logResult;
+    }
+
+    /**
+     * 语法单元列表（带缓存）
+     */
+    public List<SyntaxUnit> listUnits() {
+        log.info("SandboxService.listUnits 事件流: 进入");
+        List<SyntaxUnit> result; // 事件流日志临时变量
+        // 先查 Redis 缓存，命中直接返回；未命中查 MySQL 后写入缓存
+        List<SyntaxUnit> cached = redisUtil.getCache(CacheKeys.SANDBOX_UNITS, new TypeReference<List<SyntaxUnit>>() {});
+        if (cached != null) {
+            log.info("SandboxService.listUnits 事件流: 返回, 结果: 缓存命中");
+            return cached;
+        }
+        result = unitMapper.findAll();
+        redisUtil.putCache(CacheKeys.SANDBOX_UNITS, result);
+        log.info("SandboxService.listUnits 事件流: 返回, 结果: " + result);
+        return result;
+    }
+
+    /**
+     * 计算字符串的 SHA-256 十六进制摘要（用于缓存键）
+     */
+    private String sha256Hex(String text) {
+        try {
+            MessageDigest digest = MessageDigest.getInstance("SHA-256");
+            return HexFormat.of().formatHex(digest.digest(text.getBytes(StandardCharsets.UTF_8)));
+        } catch (Exception e) {
+            log.error("SandboxService.sha256Hex 执行出错: " + e.getMessage(), e);
+            return String.valueOf(text.hashCode());
+        }
     }
 
     /**

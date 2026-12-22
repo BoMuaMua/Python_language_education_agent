@@ -2,6 +2,7 @@ package com.python_language_education_agent.llm.controller;
 
 import lombok.extern.slf4j.Slf4j;
 import com.python_language_education_agent.llm.entity.vo.ChatVo;
+import com.python_language_education_agent.llm.service.LlmService;
 import dev.langchain4j.model.chat.ChatModel;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.lang.Nullable;
@@ -20,10 +21,12 @@ import java.util.Map;
 public class LlmTestController {
 
     private final ChatModel chatModel;
+    private final LlmService llmService;
 
     @Autowired
-    public LlmTestController(@Nullable ChatModel chatModel) {
+    public LlmTestController(@Nullable ChatModel chatModel, LlmService llmService) {
         this.chatModel = chatModel;
+        this.llmService = llmService;
     }
 
     /**
@@ -57,21 +60,10 @@ public class LlmTestController {
             log.info("LlmTestController.chat 事件流: 返回, 结果: " + result);
             return result;
         }
-        if (chatModel == null) {
-            result = Map.of("reply", "[LLM 未配置] 请在 application.yml 中填入 api-key 和 base-url, 然后重启服务");
-            log.info("LlmTestController.chat 事件流: 返回, 结果: " + result);
-            return result;
-        }
-        try {
-            String reply = chatModel.chat(userMessage);
-            result = Map.of("reply", reply);
-            log.info("LlmTestController.chat 事件流: 返回, 结果: " + result);
-            return result;
-        } catch (Exception e) {
-            log.error("LlmTestController.chat 执行出错: " + e.getMessage(), e);
-            result = Map.of("reply", "[LLM 调用失败] " + e.getMessage());
-            log.info("LlmTestController.chat 事件流: 返回, 结果: " + result);
-            return result;
-        }
+        // 统一走 LlmService（callLlm 内置 Redis 缓存），避免绕过缓存直连 ChatModel
+        String reply = llmService.chat(userMessage);
+        result = Map.of("reply", reply);
+        log.info("LlmTestController.chat 事件流: 返回, 结果: " + result);
+        return result;
     }
 }

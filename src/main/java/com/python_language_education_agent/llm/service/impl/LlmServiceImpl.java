@@ -1,11 +1,17 @@
 package com.python_language_education_agent.llm.service.impl;
 
+import com.python_language_education_agent.common.redis.CacheKeys;
+import com.python_language_education_agent.common.redis.RedisUtil;
 import com.python_language_education_agent.llm.service.LlmService;
 import dev.langchain4j.model.chat.ChatModel;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
+
+import java.nio.charset.StandardCharsets;
+import java.security.MessageDigest;
+import java.util.HexFormat;
 
 /**
  * LLM 服务实现 (封装 LangChain4j ChatModel 调用)
@@ -17,10 +23,12 @@ public class LlmServiceImpl implements LlmService {
     private static final Logger log = LoggerFactory.getLogger(LlmServiceImpl.class);
 
     private final ChatModel chatModel;
+    private final RedisUtil redisUtil;
 
     @Autowired
-    public LlmServiceImpl(@org.springframework.lang.Nullable ChatModel chatModel) {
+    public LlmServiceImpl(@org.springframework.lang.Nullable ChatModel chatModel, RedisUtil redisUtil) {
         this.chatModel = chatModel;
+        this.redisUtil = redisUtil;
         if (chatModel == null) {
             log.warn("LLM ChatModel 未初始化 (api-key 为空), LLM 功能不可用");
         } else {
@@ -88,8 +96,16 @@ public class LlmServiceImpl implements LlmService {
             log.info("LlmServiceImpl.callLlm 事件流: 返回, 结果: " + result);
             return result;
         }
+        // 先查 Redis 缓存，命中直接返回；未命中调用 LLM 后写入缓存（仅缓存成功回复，未配置/调用失败不缓存）
+        String cacheKey = CacheKeys.llmCache(sha256Hex(userMessage));
+        String cached = redisUtil.getCache(cacheKey, String.class);
+        if (cached != null) {
+            log.info("LlmServiceImpl.callLlm 事件流: 返回, 结果: 缓存命中");
+            return cached;
+        }
         try {
             result = chatModel.chat(userMessage);
+            redisUtil.putCache(cacheKey, result);
             log.info("LlmServiceImpl.callLlm 事件流: 返回, 结果: " + result);
             return result;
         } catch (Exception e) {
@@ -97,6 +113,19 @@ public class LlmServiceImpl implements LlmService {
             result = "[LLM 调用失败] " + e.getMessage();
             log.info("LlmServiceImpl.callLlm 事件流: 返回, 结果: " + result);
             return result;
+        }
+    }
+
+    /**
+     * 计算字符串的 SHA-256 十六进制摘要（用于 LLM 回复缓存键）
+     */
+    private String sha256Hex(String text) {
+        try {
+            MessageDigest digest = MessageDigest.getInstance("SHA-256");
+            return HexFormat.of().formatHex(digest.digest(text.getBytes(StandardCharsets.UTF_8)));
+        } catch (Exception e) {
+            log.error("LlmServiceImpl.sha256Hex 执行出错: " + e.getMessage(), e);
+            return String.valueOf(text.hashCode());
         }
     }
 }

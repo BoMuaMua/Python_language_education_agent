@@ -1,5 +1,8 @@
 package com.python_language_education_agent.course.service;
 
+import com.fasterxml.jackson.core.type.TypeReference;
+import com.python_language_education_agent.common.redis.CacheKeys;
+import com.python_language_education_agent.common.redis.RedisUtil;
 import com.python_language_education_agent.course.entity.vo.CourseList;
 import lombok.extern.slf4j.Slf4j;
 import com.python_language_education_agent.common.BusinessException;
@@ -17,6 +20,9 @@ import java.util.Map;
 /**
  * 课程服务：课程（course_sections 表）CRUD + 语法章节管理 + 目录树
  * courses 表已废弃，课程信息统一存于 course_sections 表
+ * <p>
+ * 缓存策略：读接口 cache-aside（先查 Redis，未命中查 MySQL 后写入）；
+ * 写接口操作 MySQL 成功后废弃课程模块前缀缓存，防止脏数据。
  */
 @Service
 @Slf4j
@@ -24,10 +30,12 @@ public class CourseService {
 
     private final CourseSectionMapper sectionMapper;
     private final PythonChapMapper chapMapper;
+    private final RedisUtil redisUtil;
 
-    public CourseService(CourseSectionMapper sectionMapper, PythonChapMapper chapMapper) {
+    public CourseService(CourseSectionMapper sectionMapper, PythonChapMapper chapMapper, RedisUtil redisUtil) {
         this.sectionMapper = sectionMapper;
         this.chapMapper = chapMapper;
+        this.redisUtil = redisUtil;
     }
 
     // ==================== 课程（course_sections 表） ====================
@@ -39,6 +47,8 @@ public class CourseService {
             throw new BusinessException("课程名称不能为空");
         }
         result = sectionMapper.insert(section);
+        // 写操作：废弃课程模块缓存，防止脏数据
+        redisUtil.evictByPrefix(CacheKeys.COURSE_PREFIX);
         log.info("CourseService.createCourse 事件流: 返回, 结果: " + result);
         return result;
     }
@@ -46,10 +56,18 @@ public class CourseService {
     public CourseSection getCourse(Integer sectionId) {
         log.info("CourseService.getCourse 事件流: 进入, sectionId=" + sectionId);
         CourseSection result; // 事件流日志临时变量
+        // 先查 Redis 缓存，命中直接返回；未命中查 MySQL 后写入缓存
+        String cacheKey = CacheKeys.courseDetail(sectionId);
+        CourseSection cached = redisUtil.getCache(cacheKey, CourseSection.class);
+        if (cached != null) {
+            log.info("CourseService.getCourse 事件流: 返回, 结果: 缓存命中");
+            return cached;
+        }
         CourseSection section = sectionMapper.findBySectionId(sectionId);
         if (section == null) {
             throw new BusinessException("课程不存在");
         }
+        redisUtil.putCache(cacheKey, section);
         result = section;
         log.info("CourseService.getCourse 事件流: 返回, 结果: " + result);
         return result;
@@ -64,6 +82,8 @@ public class CourseService {
             throw new BusinessException("课程不存在");
         }
         sectionMapper.update(section);
+        // 写操作：废弃课程模块缓存，防止脏数据
+        redisUtil.evictByPrefix(CacheKeys.COURSE_PREFIX);
     }
 
     public void deleteCourse(Integer sectionId) {
@@ -72,12 +92,21 @@ public class CourseService {
             throw new BusinessException("课程不存在");
         }
         sectionMapper.delete(sectionId);
+        // 写操作：废弃课程模块缓存，防止脏数据
+        redisUtil.evictByPrefix(CacheKeys.COURSE_PREFIX);
     }
 
     public List<CourseList> listCourses() {
         log.info("CourseService.listCourses 事件流: 进入");
         List<CourseList> result; // 事件流日志临时变量
+        // 先查 Redis 缓存，命中直接返回；未命中查 MySQL 后写入缓存
+        List<CourseList> cached = redisUtil.getCache(CacheKeys.COURSE_LIST, new TypeReference<List<CourseList>>() {});
+        if (cached != null) {
+            log.info("CourseService.listCourses 事件流: 返回, 结果: 缓存命中");
+            return cached;
+        }
         result = sectionMapper.findAll();
+        redisUtil.putCache(CacheKeys.COURSE_LIST, result);
         log.info("CourseService.listCourses 事件流: 返回, 结果: " + result);
         return result;
     }
@@ -91,6 +120,8 @@ public class CourseService {
             throw new BusinessException("章节名称不能为空");
         }
         result = sectionMapper.insert(section);
+        // 写操作：废弃课程模块缓存，防止脏数据
+        redisUtil.evictByPrefix(CacheKeys.COURSE_PREFIX);
         log.info("CourseService.createSection 事件流: 返回, 结果: " + result);
         return result;
     }
@@ -98,10 +129,18 @@ public class CourseService {
     public CourseSection getSection(Integer sectionId) {
         log.info("CourseService.getSection 事件流: 进入, sectionId=" + sectionId);
         CourseSection result; // 事件流日志临时变量
+        // 先查 Redis 缓存，命中直接返回；未命中查 MySQL 后写入缓存
+        String cacheKey = CacheKeys.courseDetail(sectionId);
+        CourseSection cached = redisUtil.getCache(cacheKey, CourseSection.class);
+        if (cached != null) {
+            log.info("CourseService.getSection 事件流: 返回, 结果: 缓存命中");
+            return cached;
+        }
         CourseSection section = sectionMapper.findBySectionId(sectionId);
         if (section == null) {
             throw new BusinessException("章节不存在");
         }
+        redisUtil.putCache(cacheKey, section);
         result = section;
         log.info("CourseService.getSection 事件流: 返回, 结果: " + result);
         return result;
@@ -116,6 +155,8 @@ public class CourseService {
             throw new BusinessException("章节不存在");
         }
         sectionMapper.update(section);
+        // 写操作：废弃课程模块缓存，防止脏数据
+        redisUtil.evictByPrefix(CacheKeys.COURSE_PREFIX);
     }
 
     public void deleteSection(Integer sectionId) {
@@ -124,13 +165,23 @@ public class CourseService {
             throw new BusinessException("章节不存在");
         }
         sectionMapper.delete(sectionId);
+        // 写操作：废弃课程模块缓存，防止脏数据
+        redisUtil.evictByPrefix(CacheKeys.COURSE_PREFIX);
     }
 
     public List<CourseSection> listSections(Integer courseId) {
         log.info("CourseService.listSections 事件流: 进入, courseId=" + courseId);
         List<CourseSection> result; // 事件流日志临时变量
         if (courseId != null) {
+            // 先查 Redis 缓存，命中直接返回；未命中查 MySQL 后写入缓存
+            String cacheKey = CacheKeys.courseSections(courseId);
+            List<CourseSection> cached = redisUtil.getCache(cacheKey, new TypeReference<List<CourseSection>>() {});
+            if (cached != null) {
+                log.info("CourseService.listSections 事件流: 返回, 结果: 缓存命中");
+                return cached;
+            }
             result = sectionMapper.findByCourseId(courseId);
+            redisUtil.putCache(cacheKey, result);
             log.info("CourseService.listSections 事件流: 返回, 结果: " + result);
             return result;
         }
@@ -146,6 +197,8 @@ public class CourseService {
             throw new BusinessException("章节名称不能为空");
         }
         result = chapMapper.insert(chap);
+        // 写操作：废弃课程模块缓存，防止脏数据
+        redisUtil.evictByPrefix(CacheKeys.COURSE_PREFIX);
         log.info("CourseService.createChap 事件流: 返回, 结果: " + result);
         return result;
     }
@@ -153,10 +206,18 @@ public class CourseService {
     public PythonChap getChap(Integer chapId) {
         log.info("CourseService.getChap 事件流: 进入, chapId=" + chapId);
         PythonChap result; // 事件流日志临时变量
+        // 先查 Redis 缓存，命中直接返回；未命中查 MySQL 后写入缓存
+        String cacheKey = CacheKeys.chapDetail(chapId);
+        PythonChap cached = redisUtil.getCache(cacheKey, PythonChap.class);
+        if (cached != null) {
+            log.info("CourseService.getChap 事件流: 返回, 结果: 缓存命中");
+            return cached;
+        }
         PythonChap chap = chapMapper.findByChapId(chapId);
         if (chap == null) {
             throw new BusinessException("语法章节不存在");
         }
+        redisUtil.putCache(cacheKey, chap);
         result = chap;
         log.info("CourseService.getChap 事件流: 返回, 结果: " + result);
         return result;
@@ -171,6 +232,8 @@ public class CourseService {
             throw new BusinessException("语法章节不存在");
         }
         chapMapper.update(chap);
+        // 写操作：废弃课程模块缓存，防止脏数据
+        redisUtil.evictByPrefix(CacheKeys.COURSE_PREFIX);
     }
 
     public void deleteChap(Integer chapId) {
@@ -179,12 +242,21 @@ public class CourseService {
             throw new BusinessException("语法章节不存在");
         }
         chapMapper.delete(chapId);
+        // 写操作：废弃课程模块缓存，防止脏数据
+        redisUtil.evictByPrefix(CacheKeys.COURSE_PREFIX);
     }
 
     public List<PythonChap> listChaps() {
         log.info("CourseService.listChaps 事件流: 进入");
         List<PythonChap> result; // 事件流日志临时变量
+        // 先查 Redis 缓存，命中直接返回；未命中查 MySQL 后写入缓存
+        List<PythonChap> cached = redisUtil.getCache(CacheKeys.CHAP_LIST, new TypeReference<List<PythonChap>>() {});
+        if (cached != null) {
+            log.info("CourseService.listChaps 事件流: 返回, 结果: 缓存命中");
+            return cached;
+        }
         result = chapMapper.findAll();
+        redisUtil.putCache(CacheKeys.CHAP_LIST, result);
         log.info("CourseService.listChaps 事件流: 返回, 结果: " + result);
         return result;
     }
@@ -197,6 +269,12 @@ public class CourseService {
     public List<Map<String, Object>> getCourseTree() {
         log.info("CourseService.getCourseTree 事件流: 进入");
         List<Map<String, Object>> result; // 事件流日志临时变量
+        // 先查 Redis 缓存，命中直接返回；未命中查 MySQL 后写入缓存
+        List<Map<String, Object>> cached = redisUtil.getCache(CacheKeys.COURSE_TREE, new TypeReference<List<Map<String, Object>>>() {});
+        if (cached != null) {
+            log.info("CourseService.getCourseTree 事件流: 返回, 结果: 缓存命中");
+            return cached;
+        }
         List<CourseList> allSections = sectionMapper.findAll();
         Map<Integer, List<CourseList>> grouped = new LinkedHashMap<>();
         for (CourseList section : allSections) {
@@ -219,6 +297,7 @@ public class CourseService {
             node.put("sections", sectionNodes);
             tree.add(node);
         }
+        redisUtil.putCache(CacheKeys.COURSE_TREE, tree);
         result = tree;
         log.info("CourseService.getCourseTree 事件流: 返回, 结果: " + result);
         return result;

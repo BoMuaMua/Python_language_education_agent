@@ -1,5 +1,8 @@
 package com.python_language_education_agent.question.service;
 
+import com.fasterxml.jackson.core.type.TypeReference;
+import com.python_language_education_agent.common.redis.CacheKeys;
+import com.python_language_education_agent.common.redis.RedisUtil;
 import lombok.extern.slf4j.Slf4j;
 import com.python_language_education_agent.common.BusinessException;
 import com.python_language_education_agent.question.entity.QuestionBank;
@@ -12,15 +15,20 @@ import java.util.Map;
 
 /**
  * 题库服务：题目 CRUD + 分级提示披露
+ * <p>
+ * 缓存策略：读接口 cache-aside（先查 Redis，未命中查 MySQL 后写入）；
+ * 写接口操作 MySQL 成功后废弃题库模块前缀缓存，防止脏数据。
  */
 @Service
 @Slf4j
 public class QuestionBankService {
 
     private final QuestionBankMapper mapper;
+    private final RedisUtil redisUtil;
 
-    public QuestionBankService(QuestionBankMapper mapper) {
+    public QuestionBankService(QuestionBankMapper mapper, RedisUtil redisUtil) {
         this.mapper = mapper;
+        this.redisUtil = redisUtil;
     }
 
     /**
@@ -39,6 +47,8 @@ public class QuestionBankService {
             throw new BusinessException("难度无效(1-3)");
         }
         result = mapper.insert(question);
+        // 写操作：废弃题库模块缓存，防止脏数据
+        redisUtil.evictByPrefix(CacheKeys.QUESTION_PREFIX);
         log.info("QuestionBankService.createQuestion 事件流: 返回, 结果: " + result);
         return result;
     }
@@ -49,10 +59,18 @@ public class QuestionBankService {
     public QuestionBank getQuestion(Integer questionId) {
         log.info("QuestionBankService.getQuestion 事件流: 进入, questionId=" + questionId);
         QuestionBank result; // 事件流日志临时变量
+        // 先查 Redis 缓存，命中直接返回；未命中查 MySQL 后写入缓存
+        String cacheKey = CacheKeys.questionDetail(questionId);
+        QuestionBank cached = redisUtil.getCache(cacheKey, QuestionBank.class);
+        if (cached != null) {
+            log.info("QuestionBankService.getQuestion 事件流: 返回, 结果: 缓存命中");
+            return cached;
+        }
         QuestionBank question = mapper.findByQuestionId(questionId);
         if (question == null) {
             throw new BusinessException("题目不存在");
         }
+        redisUtil.putCache(cacheKey, question);
         result = question;
         log.info("QuestionBankService.getQuestion 事件流: 返回, 结果: " + result);
         return result;
@@ -70,6 +88,8 @@ public class QuestionBankService {
             throw new BusinessException("题目不存在");
         }
         mapper.update(question);
+        // 写操作：废弃题库模块缓存，防止脏数据
+        redisUtil.evictByPrefix(CacheKeys.QUESTION_PREFIX);
     }
 
     /**
@@ -81,6 +101,8 @@ public class QuestionBankService {
             throw new BusinessException("题目不存在");
         }
         mapper.delete(questionId);
+        // 写操作：废弃题库模块缓存，防止脏数据
+        redisUtil.evictByPrefix(CacheKeys.QUESTION_PREFIX);
     }
 
     /**
@@ -89,22 +111,50 @@ public class QuestionBankService {
     public List<QuestionBank> listQuestions(Integer sectionId, Integer difficulty, Integer chapId) {
         log.info("QuestionBankService.listQuestions 事件流: 进入, sectionId=" + sectionId + ", difficulty=" + difficulty + ", chapId=" + chapId);
         List<QuestionBank> result; // 事件流日志临时变量
+        // 先查 Redis 缓存，命中直接返回；未命中查 MySQL 后写入缓存
         if (sectionId != null) {
+            String cacheKey = CacheKeys.questionListBySection(sectionId);
+            List<QuestionBank> cached = redisUtil.getCache(cacheKey, new TypeReference<List<QuestionBank>>() {});
+            if (cached != null) {
+                log.info("QuestionBankService.listQuestions 事件流: 返回, 结果: 缓存命中");
+                return cached;
+            }
             result = mapper.findBySectionId(sectionId);
+            redisUtil.putCache(cacheKey, result);
             log.info("QuestionBankService.listQuestions 事件流: 返回, 结果: " + result);
             return result;
         }
         if (difficulty != null) {
+            String cacheKey = CacheKeys.questionListByDifficulty(difficulty);
+            List<QuestionBank> cached = redisUtil.getCache(cacheKey, new TypeReference<List<QuestionBank>>() {});
+            if (cached != null) {
+                log.info("QuestionBankService.listQuestions 事件流: 返回, 结果: 缓存命中");
+                return cached;
+            }
             result = mapper.findByDifficulty(difficulty);
+            redisUtil.putCache(cacheKey, result);
             log.info("QuestionBankService.listQuestions 事件流: 返回, 结果: " + result);
             return result;
         }
         if (chapId != null) {
+            String cacheKey = CacheKeys.questionListByChap(chapId);
+            List<QuestionBank> cached = redisUtil.getCache(cacheKey, new TypeReference<List<QuestionBank>>() {});
+            if (cached != null) {
+                log.info("QuestionBankService.listQuestions 事件流: 返回, 结果: 缓存命中");
+                return cached;
+            }
             result = mapper.findByChapId(chapId);
+            redisUtil.putCache(cacheKey, result);
             log.info("QuestionBankService.listQuestions 事件流: 返回, 结果: " + result);
             return result;
         }
+        List<QuestionBank> cachedAll = redisUtil.getCache(CacheKeys.QUESTION_LIST_ALL, new TypeReference<List<QuestionBank>>() {});
+        if (cachedAll != null) {
+            log.info("QuestionBankService.listQuestions 事件流: 返回, 结果: 缓存命中");
+            return cachedAll;
+        }
         result = mapper.findAll();
+        redisUtil.putCache(CacheKeys.QUESTION_LIST_ALL, result);
         log.info("QuestionBankService.listQuestions 事件流: 返回, 结果: " + result);
         return result;
     }
@@ -126,7 +176,14 @@ public class QuestionBankService {
     public long countQuestions() {
         log.info("QuestionBankService.countQuestions 事件流: 进入");
         long result; // 事件流日志临时变量
+        // 先查 Redis 缓存，命中直接返回；未命中查 MySQL 后写入缓存
+        Long cached = redisUtil.getCache(CacheKeys.QUESTION_COUNT, Long.class);
+        if (cached != null) {
+            log.info("QuestionBankService.countQuestions 事件流: 返回, 结果: 缓存命中");
+            return cached;
+        }
         result = mapper.count();
+        redisUtil.putCache(CacheKeys.QUESTION_COUNT, result);
         log.info("QuestionBankService.countQuestions 事件流: 返回, 结果: " + result);
         return result;
     }
@@ -138,6 +195,13 @@ public class QuestionBankService {
     public Map<String, Object> getTips(Integer questionId, Integer tipLevel) {
         log.info("QuestionBankService.getTips 事件流: 进入, questionId=" + questionId + ", tipLevel=" + tipLevel);
         Map<String, Object> __logResult; // 事件流日志临时变量
+        // 先查 Redis 缓存，命中直接返回；未命中查 MySQL 后写入缓存
+        String cacheKey = CacheKeys.questionTips(questionId, tipLevel);
+        Map<String, Object> cached = redisUtil.getCache(cacheKey, Map.class);
+        if (cached != null) {
+            log.info("QuestionBankService.getTips 事件流: 返回, 结果: 缓存命中");
+            return cached;
+        }
         QuestionBank question = mapper.findByQuestionId(questionId);
         if (question == null) {
             throw new BusinessException("题目不存在");
@@ -155,6 +219,7 @@ public class QuestionBankService {
         for (int i = 0; i < tipLevel && i < tips.length; i++) {
             result.put("tip" + (i + 1), tips[i]);
         }
+        redisUtil.putCache(cacheKey, result);
         __logResult = result;
         log.info("QuestionBankService.getTips 事件流: 返回, 结果: " + __logResult);
         return __logResult;

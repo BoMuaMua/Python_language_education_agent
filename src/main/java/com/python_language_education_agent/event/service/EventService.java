@@ -1,5 +1,8 @@
 package com.python_language_education_agent.event.service;
 
+import com.fasterxml.jackson.core.type.TypeReference;
+import com.python_language_education_agent.common.redis.CacheKeys;
+import com.python_language_education_agent.common.redis.RedisUtil;
 import lombok.extern.slf4j.Slf4j;
 import com.python_language_education_agent.common.BusinessException;
 import com.python_language_education_agent.event.entity.AgentRole;
@@ -17,15 +20,36 @@ import java.util.Map;
  * 事件服务：统一事件记录入口（双环共享）
  * 内环主链路: PLAN → EXECUTE → REVEAL → TUTOR → EVALUATE
  * 外环干预侧: EVENT_STREAM → RISK_SCORE → INSIGHT → INTERVENTION_PLAN
+ * <p>
+ * 缓存策略：读接口 cache-aside（先查 Redis，未命中查 MySQL 后写入）；
+ * 事件记录为高频写操作，只精准废弃受影响会话/用户的缓存键，
+ * 不做全量前缀清理，避免缓存风暴；废弃后由下次查询回源 MySQL 重建。
  */
 @Service
 @Slf4j
 public class EventService {
 
     private final EventlogMapper mapper;
+    private final RedisUtil redisUtil;
 
-    public EventService(EventlogMapper mapper) {
+    public EventService(EventlogMapper mapper, RedisUtil redisUtil) {
         this.mapper = mapper;
+        this.redisUtil = redisUtil;
+    }
+
+    /**
+     * 废弃某会话与某用户相关的全部事件缓存（新事件写入后调用）
+     */
+    private void evictEventCaches(String sessionId, Integer userId) {
+        redisUtil.evict(CacheKeys.eventReplay(sessionId));
+        redisUtil.evict(CacheKeys.eventStats(sessionId));
+        redisUtil.evictByPrefix(CacheKeys.eventRecentPrefix(sessionId));
+        if (userId != null) {
+            redisUtil.evict(CacheKeys.eventUser(userId));
+            redisUtil.evict(CacheKeys.eventStatsMe(userId));
+        }
+        // 事件类型列表无法从单条记录反推所属类型，整体废弃类型查询缓存
+        redisUtil.evictByPrefix(CacheKeys.EVENT_PREFIX + "type:");
     }
 
     /**
@@ -71,6 +95,8 @@ public class EventService {
         event.setTimestamp((int) (System.currentTimeMillis() / 1000));
 
         result = mapper.insert(event);
+        // 写操作：精准废弃该会话/用户相关事件缓存，防止脏数据
+        evictEventCaches(sessionId, userId);
         log.info("EventService.record 事件流: 返回, 结果: " + result);
         return result;
     }
@@ -92,10 +118,18 @@ public class EventService {
     public Eventlog getEvent(Integer eventId) {
         log.info("EventService.getEvent 事件流: 进入, eventId=" + eventId);
         Eventlog result; // 事件流日志临时变量
+        // 先查 Redis 缓存，命中直接返回；未命中查 MySQL 后写入缓存
+        String cacheKey = CacheKeys.eventDetail(eventId);
+        Eventlog cached = redisUtil.getCache(cacheKey, Eventlog.class);
+        if (cached != null) {
+            log.info("EventService.getEvent 事件流: 返回, 结果: 缓存命中");
+            return cached;
+        }
         Eventlog event = mapper.findByEventId(eventId);
         if (event == null) {
             throw new BusinessException(404, "事件不存在");
         }
+        redisUtil.putCache(cacheKey, event);
         result = event;
         log.info("EventService.getEvent 事件流: 返回, 结果: " + result);
         return result;
@@ -107,10 +141,18 @@ public class EventService {
     public List<Eventlog> replay(String sessionId) {
         log.info("EventService.replay 事件流: 进入, sessionId=" + sessionId);
         List<Eventlog> result; // 事件流日志临时变量
+        // 先查 Redis 缓存，命中直接返回；未命中查 MySQL 后写入缓存
+        String cacheKey = CacheKeys.eventReplay(sessionId);
+        List<Eventlog> cached = redisUtil.getCache(cacheKey, new TypeReference<List<Eventlog>>() {});
+        if (cached != null) {
+            log.info("EventService.replay 事件流: 返回, 结果: 缓存命中");
+            return cached;
+        }
         List<Eventlog> events = mapper.findBySessionId(sessionId);
         if (events.isEmpty()) {
             throw new BusinessException(404, "该会话暂无事件记录");
         }
+        redisUtil.putCache(cacheKey, events);
         result = events;
         log.info("EventService.replay 事件流: 返回, 结果: " + result);
         return result;
@@ -122,7 +164,15 @@ public class EventService {
     public List<Eventlog> getUserEvents(Integer userId) {
         log.info("EventService.getUserEvents 事件流: 进入, userId=" + userId);
         List<Eventlog> result; // 事件流日志临时变量
+        // 先查 Redis 缓存，命中直接返回；未命中查 MySQL 后写入缓存
+        String cacheKey = CacheKeys.eventUser(userId);
+        List<Eventlog> cached = redisUtil.getCache(cacheKey, new TypeReference<List<Eventlog>>() {});
+        if (cached != null) {
+            log.info("EventService.getUserEvents 事件流: 返回, 结果: 缓存命中");
+            return cached;
+        }
         result = mapper.findByUserId(userId);
+        redisUtil.putCache(cacheKey, result);
         log.info("EventService.getUserEvents 事件流: 返回, 结果: " + result);
         return result;
     }
@@ -133,7 +183,15 @@ public class EventService {
     public List<Eventlog> getEventsByType(String eventType) {
         log.info("EventService.getEventsByType 事件流: 进入, eventType=" + eventType);
         List<Eventlog> result; // 事件流日志临时变量
+        // 先查 Redis 缓存，命中直接返回；未命中查 MySQL 后写入缓存
+        String cacheKey = CacheKeys.eventType(eventType);
+        List<Eventlog> cached = redisUtil.getCache(cacheKey, new TypeReference<List<Eventlog>>() {});
+        if (cached != null) {
+            log.info("EventService.getEventsByType 事件流: 返回, 结果: 缓存命中");
+            return cached;
+        }
         result = mapper.findByEventType(eventType);
+        redisUtil.putCache(cacheKey, result);
         log.info("EventService.getEventsByType 事件流: 返回, 结果: " + result);
         return result;
     }
@@ -144,6 +202,13 @@ public class EventService {
     public Map<String, Object> sessionStats(String sessionId) {
         log.info("EventService.sessionStats 事件流: 进入, sessionId=" + sessionId);
         Map<String, Object> result; // 事件流日志临时变量
+        // 先查 Redis 缓存，命中直接返回；未命中查 MySQL 后写入缓存
+        String cacheKey = CacheKeys.eventStats(sessionId);
+        Map<String, Object> cached = redisUtil.getCache(cacheKey, Map.class);
+        if (cached != null) {
+            log.info("EventService.sessionStats 事件流: 返回, 结果: 缓存命中");
+            return cached;
+        }
         Map<String, Object> stats = new LinkedHashMap<>();
         stats.put("sessionId", sessionId);
 
@@ -158,6 +223,7 @@ public class EventService {
 
         // 事件总数
         stats.put("total", mapper.findBySessionId(sessionId).size());
+        redisUtil.putCache(cacheKey, stats);
         result = stats;
         log.info("EventService.sessionStats 事件流: 返回, 结果: " + result);
         return result;
@@ -169,9 +235,17 @@ public class EventService {
     public Map<String, Object> userStats(Integer userId) {
         log.info("EventService.userStats 事件流: 进入, userId=" + userId);
         Map<String, Object> result; // 事件流日志临时变量
+        // 先查 Redis 缓存，命中直接返回；未命中查 MySQL 后写入缓存
+        String cacheKey = CacheKeys.eventStatsMe(userId);
+        Map<String, Object> cached = redisUtil.getCache(cacheKey, Map.class);
+        if (cached != null) {
+            log.info("EventService.userStats 事件流: 返回, 结果: 缓存命中");
+            return cached;
+        }
         Map<String, Object> stats = new LinkedHashMap<>();
         stats.put("userId", userId);
         stats.put("totalEvents", mapper.countByUserId(userId));
+        redisUtil.putCache(cacheKey, stats);
         result = stats;
         log.info("EventService.userStats 事件流: 返回, 结果: " + result);
         return result;
@@ -183,7 +257,15 @@ public class EventService {
     public List<Eventlog> getRecentEvents(String sessionId, int limit) {
         log.info("EventService.getRecentEvents 事件流: 进入, sessionId=" + sessionId + ", limit=" + limit);
         List<Eventlog> result; // 事件流日志临时变量
+        // 先查 Redis 缓存，命中直接返回；未命中查 MySQL 后写入缓存
+        String cacheKey = CacheKeys.eventRecent(sessionId, limit);
+        List<Eventlog> cached = redisUtil.getCache(cacheKey, new TypeReference<List<Eventlog>>() {});
+        if (cached != null) {
+            log.info("EventService.getRecentEvents 事件流: 返回, 结果: 缓存命中");
+            return cached;
+        }
         result = mapper.findRecentBySessionId(sessionId, limit);
+        redisUtil.putCache(cacheKey, result);
         log.info("EventService.getRecentEvents 事件流: 返回, 结果: " + result);
         return result;
     }

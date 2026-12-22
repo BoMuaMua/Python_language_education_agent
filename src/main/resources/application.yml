@@ -4,6 +4,25 @@ spring:
     username: ${DB_USER:DREDuser}
     password: ${DB_PASSWORD:REDACTED_DB_PASSWORD}
     driver-class-name: com.mysql.cj.jdbc.Driver
+  # Redis 缓存配置
+  data:
+    redis:
+      host: ${REDIS_HOST:114.132.92.175}
+      port: ${REDIS_PORT:28427}
+      password: ${REDIS_PASSWORD:REDACTED_REDIS_PASSWORD}
+      database: ${REDIS_DATABASE:0}
+      timeout: 5000ms
+      connect-timeout: 5000ms
+      lettuce:
+        pool:
+          max-active: 16
+          max-idle: 8
+          min-idle: 0
+          max-wait: 3000ms
+
+# 缓存配置
+cache:
+  expire-seconds: 1800  # 缓存默认过期时间（秒）
 
 # 鉴权配置
 auth:

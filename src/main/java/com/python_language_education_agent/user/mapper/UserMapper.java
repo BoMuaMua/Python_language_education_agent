@@ -137,4 +137,5 @@ public class UserMapper {
         log.info("UserMapper.existsByEmail 事件流: 返回, 结果: " + result);
         return result;
     }
+
 }
