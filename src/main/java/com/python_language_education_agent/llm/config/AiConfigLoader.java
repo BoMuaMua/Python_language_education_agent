@@ -54,6 +54,7 @@ public class AiConfigLoader {
 
     @PostConstruct
     public void init() {
+        log.info("AiConfigLoader.init 事件流: 进入");
         cachedConfig = loadConfig();
     }
 
@@ -62,6 +63,8 @@ public class AiConfigLoader {
     }
 
     private AiConfig loadConfig() {
+        log.info("AiConfigLoader.loadConfig 事件流: 进入");
+        AiConfig result; // 事件流日志临时变量
         Path configDir = Paths.get(CONFIG_DIR);
         Path encPath = configDir.resolve(ENCRYPTED_FILE);
         Path origPath = configDir.resolve(ORIGINAL_FILE);
@@ -72,8 +75,11 @@ public class AiConfigLoader {
                 String encrypted = Files.readString(encPath);
                 AiConfig config = decrypt(encrypted);
                 log.info("AI 配置已从加密副本加载: " + ENCRYPTED_FILE);
-                return config;
+                result = config;
+                log.info("AiConfigLoader.loadConfig 事件流: 返回, 结果: " + result);
+                return result;
             } catch (Exception e) {
+                log.error("AiConfigLoader.loadConfig 执行出错: " + e.getMessage(), e);
                 log.warn("加密副本解密失败, 回退到原件", e);
             }
         }
@@ -87,7 +93,9 @@ public class AiConfigLoader {
                 Files.createDirectories(configDir);
                 Files.writeString(encPath, encrypted);
                 log.info("AI 配置已从原件加载并生成加密副本: " + ENCRYPTED_FILE);
-                return config;
+                result = config;
+                log.info("AiConfigLoader.loadConfig 事件流: 返回, 结果: " + result);
+                return result;
             } catch (Exception e) {
                 log.error("读取原件失败", e);
             }
@@ -95,10 +103,14 @@ public class AiConfigLoader {
 
         // 3. 都没有, 返回空配置
         log.warn("未找到 AI 配置文件, 请创建 " + CONFIG_DIR + "/" + ORIGINAL_FILE);
-        return new AiConfig();
+        result = new AiConfig();
+        log.info("AiConfigLoader.loadConfig 事件流: 返回, 结果: " + result);
+        return result;
     }
 
     private String encrypt(AiConfig config) throws Exception {
+        log.info("AiConfigLoader.encrypt 事件流: 进入, config=" + config);
+        String result; // 事件流日志临时变量
         SecretKeySpec key = deriveKey();
         byte[] iv = new byte[IV_LENGTH];
         new SecureRandom().nextBytes(iv);
@@ -113,10 +125,14 @@ public class AiConfigLoader {
         ByteBuffer buffer = ByteBuffer.allocate(iv.length + encrypted.length);
         buffer.put(iv);
         buffer.put(encrypted);
-        return Base64.getEncoder().encodeToString(buffer.array());
+        result = Base64.getEncoder().encodeToString(buffer.array());
+        log.info("AiConfigLoader.encrypt 事件流: 返回, 结果: " + result);
+        return result;
     }
 
     private AiConfig decrypt(String encryptedBase64) throws Exception {
+        log.info("AiConfigLoader.decrypt 事件流: 进入, encryptedBase64=" + encryptedBase64);
+        AiConfig result; // 事件流日志临时变量
         byte[] data = Base64.getDecoder().decode(encryptedBase64);
         ByteBuffer buffer = ByteBuffer.wrap(data);
 
@@ -130,13 +146,19 @@ public class AiConfigLoader {
         cipher.init(Cipher.DECRYPT_MODE, key, new GCMParameterSpec(TAG_LENGTH, iv));
 
         byte[] jsonBytes = cipher.doFinal(ciphertext);
-        return objectMapper.readValue(jsonBytes, AiConfig.class);
+        result = objectMapper.readValue(jsonBytes, AiConfig.class);
+        log.info("AiConfigLoader.decrypt 事件流: 返回, 结果: " + result);
+        return result;
     }
 
     private SecretKeySpec deriveKey() throws Exception {
+        log.info("AiConfigLoader.deriveKey 事件流: 进入");
+        SecretKeySpec result; // 事件流日志临时变量
         SecretKeyFactory factory = SecretKeyFactory.getInstance("PBKDF2WithHmacSHA256");
         KeySpec spec = new PBEKeySpec(PASSPHRASE.toCharArray(), SALT, ITERATIONS, KEY_LENGTH);
         SecretKey key = factory.generateSecret(spec);
-        return new SecretKeySpec(key.getEncoded(), "AES");
+        result = new SecretKeySpec(key.getEncoded(), "AES");
+        log.info("AiConfigLoader.deriveKey 事件流: 返回, 结果: " + result);
+        return result;
     }
 }

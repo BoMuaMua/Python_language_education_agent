@@ -1,11 +1,14 @@
 package com.python_language_education_agent.controller;
 
+import lombok.extern.slf4j.Slf4j;
 import com.python_language_education_agent.auth.annotation.RequireRole;
 import com.python_language_education_agent.auth.context.UserContext;
 import com.python_language_education_agent.common.BusinessException;
 import com.python_language_education_agent.common.Result;
 import com.python_language_education_agent.entity.InterventionPlan;
 import com.python_language_education_agent.entity.RiskChecklist;
+import com.python_language_education_agent.entity.vo.RecordRiskVo;
+import com.python_language_education_agent.entity.vo.CreatePlanVo;
 import com.python_language_education_agent.service.RiskService;
 import org.springframework.web.bind.annotation.*;
 
@@ -19,6 +22,7 @@ import java.util.Map;
 @RestController
 @RequestMapping("/api/risk")
 @RequireRole({2, 3})
+@Slf4j
 public class RiskController {
 
     private final RiskService riskService;
@@ -32,24 +36,26 @@ public class RiskController {
      */
     @PostMapping("/assess/{studentId}")
     public Result<Map<String, Object>> assessRisk(@PathVariable Integer studentId) {
-        return Result.success(riskService.assessRisk(studentId));
+        log.info("RiskController.assessRisk 事件流: 进入, studentId=" + studentId);
+        Result<Map<String, Object>> result; // 事件流日志临时变量
+        result = Result.success(riskService.assessRisk(studentId));
+        log.info("RiskController.assessRisk 事件流: 返回, 结果: " + result);
+        return result;
     }
 
     /**
      * POST /api/risk/record — 记录风险项
      */
     @PostMapping("/record")
-    public Result<Map<String, Object>> recordRisk(@RequestBody Map<String, Object> body) {
-        Integer planId = toInteger(body.get("planId"));
-        Integer studentId = toInteger(body.get("studentId"));
-        Integer unitId = body.get("unitId") != null ? toInteger(body.get("unitId")) : null;
-        Integer riskType = toInteger(body.get("riskType"));
-        String riskDetail = body.get("riskDetail") != null ? String.valueOf(body.get("riskDetail")) : null;
-
-        Integer checklistId = riskService.recordRisk(planId, studentId, unitId, riskType, riskDetail);
+    public Result<Map<String, Object>> recordRisk(@RequestBody RecordRiskVo vo) {
+        log.info("RiskController.recordRisk 事件流: 进入, vo=" + vo);
+        Result<Map<String, Object>> result; // 事件流日志临时变量
+        Integer checklistId = riskService.recordRisk(vo.getPlanId(), vo.getStudentId(), vo.getUnitId(), vo.getRiskType(), vo.getRiskDetail());
         Map<String, Object> data = new LinkedHashMap<>();
         data.put("checklistId", checklistId);
-        return Result.success(data);
+        result = Result.success(data);
+        log.info("RiskController.recordRisk 事件流: 返回, 结果: " + result);
+        return result;
     }
 
     /**
@@ -57,7 +63,11 @@ public class RiskController {
      */
     @GetMapping("/plan/{planId}/risks")
     public Result<List<RiskChecklist>> getPlanRisks(@PathVariable Integer planId) {
-        return Result.success(riskService.getPlanRisks(planId));
+        log.info("RiskController.getPlanRisks 事件流: 进入, planId=" + planId);
+        Result<List<RiskChecklist>> result; // 事件流日志临时变量
+        result = Result.success(riskService.getPlanRisks(planId));
+        log.info("RiskController.getPlanRisks 事件流: 返回, 结果: " + result);
+        return result;
     }
 
     /**
@@ -65,23 +75,28 @@ public class RiskController {
      */
     @GetMapping("/student/{studentId}")
     public Result<List<RiskChecklist>> getStudentRisks(@PathVariable Integer studentId) {
-        return Result.success(riskService.getStudentRisks(studentId));
+        log.info("RiskController.getStudentRisks 事件流: 进入, studentId=" + studentId);
+        Result<List<RiskChecklist>> result; // 事件流日志临时变量
+        result = Result.success(riskService.getStudentRisks(studentId));
+        log.info("RiskController.getStudentRisks 事件流: 返回, 结果: " + result);
+        return result;
     }
 
     /**
      * POST /api/risk/plan — 创建干预方案
      */
     @PostMapping("/plan")
-    public Result<Map<String, Object>> createPlan(@RequestBody Map<String, Object> body) {
-        Integer studentId = toInteger(body.get("studentId"));
-        Integer riskLevel = toInteger(body.get("riskLevel"));
-        String content = body.get("content") != null ? String.valueOf(body.get("content")) : null;
+    public Result<Map<String, Object>> createPlan(@RequestBody CreatePlanVo vo) {
+        log.info("RiskController.createPlan 事件流: 进入, vo=" + vo);
+        Result<Map<String, Object>> result; // 事件流日志临时变量
         Integer teacherId = getCurrentUserId();
 
-        Integer planId = riskService.createPlan(teacherId, studentId, riskLevel, content);
+        Integer planId = riskService.createPlan(teacherId, vo.getStudentId(), vo.getRiskLevel(), vo.getContent());
         Map<String, Object> data = new LinkedHashMap<>();
         data.put("planId", planId);
-        return Result.success(data);
+        result = Result.success(data);
+        log.info("RiskController.createPlan 事件流: 返回, 结果: " + result);
+        return result;
     }
 
     /**
@@ -89,8 +104,12 @@ public class RiskController {
      */
     @PostMapping("/plan/{planId}/issue")
     public Result<Void> issuePlan(@PathVariable Integer planId) {
+        log.info("RiskController.issuePlan 事件流: 进入, planId=" + planId);
+        Result<Void> result; // 事件流日志临时变量
         riskService.issuePlan(planId, getCurrentUserId());
-        return Result.success(null);
+        result = Result.success(null);
+        log.info("RiskController.issuePlan 事件流: 返回, 结果: " + result);
+        return result;
     }
 
     /**
@@ -98,8 +117,12 @@ public class RiskController {
      */
     @PostMapping("/plan/{planId}/complete")
     public Result<Void> completePlan(@PathVariable Integer planId) {
+        log.info("RiskController.completePlan 事件流: 进入, planId=" + planId);
+        Result<Void> result; // 事件流日志临时变量
         riskService.completePlan(planId, getCurrentUserId());
-        return Result.success(null);
+        result = Result.success(null);
+        log.info("RiskController.completePlan 事件流: 返回, 结果: " + result);
+        return result;
     }
 
     /**
@@ -107,7 +130,11 @@ public class RiskController {
      */
     @GetMapping("/plan/{planId}")
     public Result<InterventionPlan> getPlan(@PathVariable Integer planId) {
-        return Result.success(riskService.getPlan(planId));
+        log.info("RiskController.getPlan 事件流: 进入, planId=" + planId);
+        Result<InterventionPlan> result; // 事件流日志临时变量
+        result = Result.success(riskService.getPlan(planId));
+        log.info("RiskController.getPlan 事件流: 返回, 结果: " + result);
+        return result;
     }
 
     /**
@@ -115,7 +142,11 @@ public class RiskController {
      */
     @GetMapping("/plan/student/{studentId}")
     public Result<List<InterventionPlan>> getStudentPlans(@PathVariable Integer studentId) {
-        return Result.success(riskService.getStudentPlans(studentId));
+        log.info("RiskController.getStudentPlans 事件流: 进入, studentId=" + studentId);
+        Result<List<InterventionPlan>> result; // 事件流日志临时变量
+        result = Result.success(riskService.getStudentPlans(studentId));
+        log.info("RiskController.getStudentPlans 事件流: 返回, 结果: " + result);
+        return result;
     }
 
     /**
@@ -123,24 +154,23 @@ public class RiskController {
      */
     @GetMapping("/plan/teacher")
     public Result<List<InterventionPlan>> getTeacherPlans() {
-        return Result.success(riskService.getTeacherPlans(getCurrentUserId()));
+        log.info("RiskController.getTeacherPlans 事件流: 进入");
+        Result<List<InterventionPlan>> result; // 事件流日志临时变量
+        result = Result.success(riskService.getTeacherPlans(getCurrentUserId()));
+        log.info("RiskController.getTeacherPlans 事件流: 返回, 结果: " + result);
+        return result;
     }
 
     private Integer getCurrentUserId() {
+        log.info("RiskController.getCurrentUserId 事件流: 进入");
+        Integer result; // 事件流日志临时变量
         UserContext.CurrentUser user = UserContext.getCurrentUser();
         if (user == null) {
             throw new BusinessException(401, "未登录");
         }
-        return user.getUserId();
+        result = user.getUserId();
+        log.info("RiskController.getCurrentUserId 事件流: 返回, 结果: " + result);
+        return result;
     }
 
-    private Integer toInteger(Object val) {
-        if (val == null) return null;
-        if (val instanceof Number) return ((Number) val).intValue();
-        try {
-            return Integer.parseInt(String.valueOf(val));
-        } catch (NumberFormatException e) {
-            return null;
-        }
-    }
 }

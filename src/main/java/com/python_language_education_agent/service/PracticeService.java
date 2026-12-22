@@ -1,5 +1,6 @@
 package com.python_language_education_agent.service;
 
+import lombok.extern.slf4j.Slf4j;
 import com.python_language_education_agent.common.BusinessException;
 import com.python_language_education_agent.entity.AnsweringSituationOfExercises;
 import com.python_language_education_agent.entity.Practice;
@@ -19,6 +20,7 @@ import java.util.Map;
  * 练习服务：出题 → 作答 → 判定 → 记录答题情境
  */
 @Service
+@Slf4j
 public class PracticeService {
 
     private final PracticeMapper practiceMapper;
@@ -35,6 +37,8 @@ public class PracticeService {
      * 创建练习（出题人 = 当前教师）
      */
     public Integer createPractice(Practice practice, Integer questionSetter) {
+        log.info("PracticeService.createPractice 事件流: 进入, practice=" + practice + ", questionSetter=" + questionSetter);
+        Integer result; // 事件流日志临时变量
         if (practice.getPracticeName() == null || practice.getPracticeName().isBlank()) {
             throw new BusinessException("练习名称不能为空");
         }
@@ -45,24 +49,31 @@ public class PracticeService {
         if (practice.getStatus() == null) {
             practice.setStatus(0);
         }
-        return practiceMapper.insert(practice);
+        result = practiceMapper.insert(practice);
+        log.info("PracticeService.createPractice 事件流: 返回, 结果: " + result);
+        return result;
     }
 
     /**
      * 练习详情
      */
     public Practice getPractice(Integer practiceId) {
+        log.info("PracticeService.getPractice 事件流: 进入, practiceId=" + practiceId);
+        Practice result; // 事件流日志临时变量
         Practice practice = practiceMapper.findByPracticeId(practiceId);
         if (practice == null) {
             throw new BusinessException("练习不存在");
         }
-        return practice;
+        result = practice;
+        log.info("PracticeService.getPractice 事件流: 返回, 结果: " + result);
+        return result;
     }
 
     /**
      * 发布练习
      */
     public void publishPractice(Integer practiceId, Integer questionSetter) {
+        log.info("PracticeService.publishPractice 事件流: 进入, practiceId=" + practiceId + ", questionSetter=" + questionSetter);
         Practice practice = practiceMapper.findByPracticeId(practiceId);
         if (practice == null) {
             throw new BusinessException("练习不存在");
@@ -81,25 +92,37 @@ public class PracticeService {
      * 练习列表
      */
     public List<Practice> listPractices(Integer questionSetter, Integer status) {
+        log.info("PracticeService.listPractices 事件流: 进入, questionSetter=" + questionSetter + ", status=" + status);
+        List<Practice> result; // 事件流日志临时变量
         if (questionSetter != null) {
-            return practiceMapper.findByQuestionSetter(questionSetter);
+            result = practiceMapper.findByQuestionSetter(questionSetter);
+            log.info("PracticeService.listPractices 事件流: 返回, 结果: " + result);
+            return result;
         }
         if (status != null) {
-            return practiceMapper.findByStatus(status);
+            result = practiceMapper.findByStatus(status);
+            log.info("PracticeService.listPractices 事件流: 返回, 结果: " + result);
+            return result;
         }
-        return practiceMapper.findAll();
+        result = practiceMapper.findAll();
+        log.info("PracticeService.listPractices 事件流: 返回, 结果: " + result);
+        return result;
     }
 
     /**
      * 获取练习题目（解析 question_ids JSON）
      */
     public List<QuestionBank> getPracticeQuestions(Integer practiceId) {
+        log.info("PracticeService.getPracticeQuestions 事件流: 进入, practiceId=" + practiceId);
+        List<QuestionBank> result; // 事件流日志临时变量
         Practice practice = practiceMapper.findByPracticeId(practiceId);
         if (practice == null) {
             throw new BusinessException("练习不存在");
         }
         List<Integer> ids = parseQuestionIds(practice.getQuestionIds());
-        return questionMapper.findByIds(ids);
+        result = questionMapper.findByIds(ids);
+        log.info("PracticeService.getPracticeQuestions 事件流: 返回, 结果: " + result);
+        return result;
     }
 
     /**
@@ -114,6 +137,8 @@ public class PracticeService {
      * @return 判定结果
      */
     public Map<String, Object> submitAnswer(Integer userId, Integer practiceId, Integer questionId, String answer, Integer tipLevel, String errorType) {
+        log.info("PracticeService.submitAnswer 事件流: 进入, userId=" + userId + ", practiceId=" + practiceId + ", questionId=" + questionId + ", answer=" + answer + ", tipLevel=" + tipLevel + ", errorType=" + errorType);
+        Map<String, Object> __logResult; // 事件流日志临时变量
         QuestionBank question = questionMapper.findByQuestionId(questionId);
         if (question == null) {
             throw new BusinessException("题目不存在");
@@ -144,16 +169,19 @@ public class PracticeService {
         result.put("isCorrect", correct);
         result.put("attemptNo", situation.getAttemptNo());
         if (!correct) {
-            // 错误时返回解析（不直接给答案，按披露等级）
             result.put("analysis", question.getQuestionAnalysis());
         }
-        return result;
+        __logResult = result;
+        log.info("PracticeService.submitAnswer 事件流: 返回, 结果: " + __logResult);
+        return __logResult;
     }
 
     /**
      * 学生练习报告（正确率/耗时/错误模式）
      */
     public Map<String, Object> getPracticeReport(Integer userId, Integer practiceId) {
+        log.info("PracticeService.getPracticeReport 事件流: 进入, userId=" + userId + ", practiceId=" + practiceId);
+        Map<String, Object> result; // 事件流日志临时变量
         List<AnsweringSituationOfExercises> situations = situationMapper.findByUserIdAndExerciseId(userId, practiceId);
 
         long total = situations.size();
@@ -175,45 +203,64 @@ public class PracticeService {
         report.put("correctCount", correctCount);
         report.put("accuracy", Math.round(accuracy * 100) / 100.0);
         report.put("errorPatterns", errorPatterns);
-        return report;
+        result = report;
+        log.info("PracticeService.getPracticeReport 事件流: 返回, 结果: " + result);
+        return result;
     }
 
     /**
      * 判定答案正确性（选择题/填空题按答案文本比对，编程题按答案 JSON 中的测试用例执行比对）
      */
     private boolean judgeAnswer(QuestionBank question, String answer) {
+        log.info("PracticeService.judgeAnswer 事件流: 进入, question=" + question + ", answer=" + answer);
+        boolean result; // 事件流日志临时变量
         if (answer == null || answer.isBlank()) {
-            return false;
+            result = false;
+            log.info("PracticeService.judgeAnswer 事件流: 返回, 结果: " + result);
+            return result;
         }
         String expected = question.getQuestionAnswer();
         if (expected == null || expected.isBlank()) {
-            return false;
+            result = false;
+            log.info("PracticeService.judgeAnswer 事件流: 返回, 结果: " + result);
+            return result;
         }
         // 忽略大小写与首尾空白比对
-        return expected.trim().equalsIgnoreCase(answer.trim());
+        result = expected.trim().equalsIgnoreCase(answer.trim());
+        log.info("PracticeService.judgeAnswer 事件流: 返回, 结果: " + result);
+        return result;
     }
 
     /**
      * 解析 question_ids JSON（如 [1,2,3]）
      */
     private List<Integer> parseQuestionIds(String questionIds) {
+        log.info("PracticeService.parseQuestionIds 事件流: 进入, questionIds=" + questionIds);
+        List<Integer> result; // 事件流日志临时变量
         List<Integer> ids = new ArrayList<>();
         if (questionIds == null || questionIds.isBlank()) {
-            return ids;
+            result = ids;
+            log.info("PracticeService.parseQuestionIds 事件流: 返回, 结果: " + result);
+            return result;
         }
         String trimmed = questionIds.trim();
         if (trimmed.startsWith("[") && trimmed.endsWith("]")) {
             trimmed = trimmed.substring(1, trimmed.length() - 1);
         }
         if (trimmed.isBlank()) {
-            return ids;
+            result = ids;
+            log.info("PracticeService.parseQuestionIds 事件流: 返回, 结果: " + result);
+            return result;
         }
         for (String part : trimmed.split(",")) {
             try {
                 ids.add(Integer.parseInt(part.trim()));
             } catch (NumberFormatException ignored) {
+                log.error("PracticeService.parseQuestionIds 执行出错: " + ignored.getMessage(), ignored);
             }
         }
-        return ids;
+        result = ids;
+        log.info("PracticeService.parseQuestionIds 事件流: 返回, 结果: " + result);
+        return result;
     }
 }

@@ -1,9 +1,11 @@
 package com.python_language_education_agent.controller;
 
+import lombok.extern.slf4j.Slf4j;
 import com.python_language_education_agent.auth.context.UserContext;
 import com.python_language_education_agent.common.BusinessException;
 import com.python_language_education_agent.common.Result;
 import com.python_language_education_agent.entity.AgentRole;
+import com.python_language_education_agent.entity.vo.RecordEventVo;
 import com.python_language_education_agent.entity.Eventlog;
 import com.python_language_education_agent.service.EventService;
 import org.springframework.web.bind.annotation.*;
@@ -18,6 +20,7 @@ import java.util.stream.Collectors;
  */
 @RestController
 @RequestMapping("/api/events")
+@Slf4j
 public class EventController {
 
     private final EventService service;
@@ -30,16 +33,14 @@ public class EventController {
      * 记录事件
      */
     @PostMapping
-    public Result<Map<String, Object>> recordEvent(@RequestBody Map<String, Object> request) {
+    public Result<Map<String, Object>> recordEvent(@RequestBody RecordEventVo vo) {
+        log.info("EventController.recordEvent 事件流: 进入, vo=" + vo);
+        Result<Map<String, Object>> result; // 事件流日志临时变量
         Integer userId = getCurrentUserId();
-        String sessionId = (String) request.get("sessionId");
-        String eventType = (String) request.get("eventType");
-        String payload = (String) request.get("payload");
-        String description = (String) request.get("description");
 
         // agentRole 可选：字符串名称或数字
         AgentRole agentRole = null;
-        Object roleObj = request.get("agentRole");
+        Object roleObj = vo.getAgentRole();
         if (roleObj != null) {
             if (roleObj instanceof Number) {
                 agentRole = AgentRole.fromCode(((Number) roleObj).intValue());
@@ -47,16 +48,19 @@ public class EventController {
                 try {
                     agentRole = AgentRole.valueOf(roleObj.toString());
                 } catch (IllegalArgumentException e) {
+                    log.error("EventController.recordEvent 执行出错: " + e.getMessage(), e);
                     throw new BusinessException("未知环节标识: " + roleObj);
                 }
             }
         }
 
-        Integer eventId = service.record(sessionId, userId, eventType, agentRole, payload, description);
+        Integer eventId = service.record(vo.getSessionId(), userId, vo.getEventType(), agentRole, vo.getPayload(), vo.getDescription());
 
         Map<String, Object> data = new HashMap<>();
         data.put("eventId", eventId);
-        return Result.success("事件记录成功", data);
+        result = Result.success("事件记录成功", data);
+        log.info("EventController.recordEvent 事件流: 返回, 结果: " + result);
+        return result;
     }
 
     /**
@@ -64,8 +68,12 @@ public class EventController {
      */
     @GetMapping("/{eventId}")
     public Result<Map<String, Object>> getEvent(@PathVariable Integer eventId) {
+        log.info("EventController.getEvent 事件流: 进入, eventId=" + eventId);
+        Result<Map<String, Object>> result; // 事件流日志临时变量
         Eventlog event = service.getEvent(eventId);
-        return Result.success(toMap(event));
+        result = Result.success(toMap(event));
+        log.info("EventController.getEvent 事件流: 返回, 结果: " + result);
+        return result;
     }
 
     /**
@@ -73,8 +81,12 @@ public class EventController {
      */
     @GetMapping("/replay/{sessionId}")
     public Result<List<Map<String, Object>>> replay(@PathVariable String sessionId) {
+        log.info("EventController.replay 事件流: 进入, sessionId=" + sessionId);
+        Result<List<Map<String, Object>>> result; // 事件流日志临时变量
         List<Eventlog> events = service.replay(sessionId);
-        return Result.success(events.stream().map(this::toMap).collect(Collectors.toList()));
+        result = Result.success(events.stream().map(this::toMap).collect(Collectors.toList()));
+        log.info("EventController.replay 事件流: 返回, 结果: " + result);
+        return result;
     }
 
     /**
@@ -82,9 +94,13 @@ public class EventController {
      */
     @GetMapping
     public Result<List<Map<String, Object>>> getUserEvents() {
+        log.info("EventController.getUserEvents 事件流: 进入");
+        Result<List<Map<String, Object>>> result; // 事件流日志临时变量
         Integer userId = getCurrentUserId();
         List<Eventlog> events = service.getUserEvents(userId);
-        return Result.success(events.stream().map(this::toMap).collect(Collectors.toList()));
+        result = Result.success(events.stream().map(this::toMap).collect(Collectors.toList()));
+        log.info("EventController.getUserEvents 事件流: 返回, 结果: " + result);
+        return result;
     }
 
     /**
@@ -92,8 +108,12 @@ public class EventController {
      */
     @GetMapping("/type/{eventType}")
     public Result<List<Map<String, Object>>> getEventsByType(@PathVariable String eventType) {
+        log.info("EventController.getEventsByType 事件流: 进入, eventType=" + eventType);
+        Result<List<Map<String, Object>>> result; // 事件流日志临时变量
         List<Eventlog> events = service.getEventsByType(eventType);
-        return Result.success(events.stream().map(this::toMap).collect(Collectors.toList()));
+        result = Result.success(events.stream().map(this::toMap).collect(Collectors.toList()));
+        log.info("EventController.getEventsByType 事件流: 返回, 结果: " + result);
+        return result;
     }
 
     /**
@@ -101,7 +121,11 @@ public class EventController {
      */
     @GetMapping("/stats/{sessionId}")
     public Result<Map<String, Object>> sessionStats(@PathVariable String sessionId) {
-        return Result.success(service.sessionStats(sessionId));
+        log.info("EventController.sessionStats 事件流: 进入, sessionId=" + sessionId);
+        Result<Map<String, Object>> result; // 事件流日志临时变量
+        result = Result.success(service.sessionStats(sessionId));
+        log.info("EventController.sessionStats 事件流: 返回, 结果: " + result);
+        return result;
     }
 
     /**
@@ -109,8 +133,12 @@ public class EventController {
      */
     @GetMapping("/stats/me")
     public Result<Map<String, Object>> userStats() {
+        log.info("EventController.userStats 事件流: 进入");
+        Result<Map<String, Object>> result; // 事件流日志临时变量
         Integer userId = getCurrentUserId();
-        return Result.success(service.userStats(userId));
+        result = Result.success(service.userStats(userId));
+        log.info("EventController.userStats 事件流: 返回, 结果: " + result);
+        return result;
     }
 
     /**
@@ -119,19 +147,29 @@ public class EventController {
     @GetMapping("/recent/{sessionId}")
     public Result<List<Map<String, Object>>> recentEvents(@PathVariable String sessionId,
                                                           @RequestParam(defaultValue = "10") int limit) {
+                                                              log.info("EventController.recentEvents 事件流: 进入, sessionId=" + sessionId + ", limit=" + limit);
+                                                              Result<List<Map<String, Object>>> result; // 事件流日志临时变量
         List<Eventlog> events = service.getRecentEvents(sessionId, limit);
-        return Result.success(events.stream().map(this::toMap).collect(Collectors.toList()));
+        result = Result.success(events.stream().map(this::toMap).collect(Collectors.toList()));
+        log.info("EventController.recentEvents 事件流: 返回, 结果: " + result);
+        return result;
     }
 
     private Integer getCurrentUserId() {
+        log.info("EventController.getCurrentUserId 事件流: 进入");
+        Integer result; // 事件流日志临时变量
         UserContext.CurrentUser user = UserContext.getCurrentUser();
         if (user == null) {
             throw new BusinessException(401, "未认证");
         }
-        return user.getUserId();
+        result = user.getUserId();
+        log.info("EventController.getCurrentUserId 事件流: 返回, 结果: " + result);
+        return result;
     }
 
     private Map<String, Object> toMap(Eventlog event) {
+        log.info("EventController.toMap 事件流: 进入, event=" + event);
+        Map<String, Object> result; // 事件流日志临时变量
         Map<String, Object> map = new HashMap<>();
         map.put("eventId", event.getEventId());
         map.put("sessionId", event.getSessionId());
@@ -141,6 +179,8 @@ public class EventController {
         map.put("payload", event.getPayload());
         map.put("eventDescription", event.getEventDescription());
         map.put("eventTime", event.getEventTime());
-        return map;
+        result = map;
+        log.info("EventController.toMap 事件流: 返回, 结果: " + result);
+        return result;
     }
 }

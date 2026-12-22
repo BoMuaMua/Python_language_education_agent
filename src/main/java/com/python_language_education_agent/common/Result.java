@@ -1,5 +1,8 @@
 package com.python_language_education_agent.common;
 
+import lombok.extern.slf4j.Slf4j;
+
+
 /**
  * 统一响应体 (正确响应 + 错误响应)
  *
@@ -8,6 +11,7 @@ package com.python_language_education_agent.common;
  * data: 业务数据 (可为 null)
  * timestamp: 服务器时间戳 (毫秒)
  */
+@Slf4j
 public class Result<T> {
 
     private int code;
@@ -25,29 +29,53 @@ public class Result<T> {
     // ===== 成功响应 =====
 
     public static <T> Result<T> success() {
-        return new Result<>(200, "操作成功", null);
+        log.info("Result.success 事件流: 进入");
+        Result<T> result; // 事件流日志临时变量
+        result = new Result<>(200, "操作成功", null);
+        log.info("Result.success 事件流: 返回, 结果: " + result);
+        return result;
     }
 
     public static <T> Result<T> success(T data) {
-        return new Result<>(200, "操作成功", data);
+        log.info("Result.success 事件流: 进入, data=" + data);
+        Result<T> result; // 事件流日志临时变量
+        result = new Result<>(200, "操作成功", data);
+        log.info("Result.success 事件流: 返回, 结果: " + result);
+        return result;
     }
 
     public static <T> Result<T> success(String message, T data) {
-        return new Result<>(200, message, data);
+        log.info("Result.success 事件流: 进入, message=" + message + ", data=" + data);
+        Result<T> result; // 事件流日志临时变量
+        result = new Result<>(200, message, data);
+        log.info("Result.success 事件流: 返回, 结果: " + result);
+        return result;
     }
 
     // ===== 错误响应 =====
 
     public static <T> Result<T> error(String message) {
-        return new Result<>(400, message, null);
+        log.info("Result.error 事件流: 进入, message=" + message);
+        Result<T> result; // 事件流日志临时变量
+        result = new Result<>(400, message, null);
+        log.info("Result.error 事件流: 返回, 结果: " + result);
+        return result;
     }
 
     public static <T> Result<T> error(int code, String message) {
-        return new Result<>(code, message, null);
+        log.info("Result.error 事件流: 进入, code=[已脱敏], message=" + message);
+        Result<T> result; // 事件流日志临时变量
+        result = new Result<>(code, message, null);
+        log.info("Result.error 事件流: 返回, 结果: " + result);
+        return result;
     }
 
     public static <T> Result<T> error(int code, String message, T data) {
-        return new Result<>(code, message, data);
+        log.info("Result.error 事件流: 进入, code=[已脱敏], message=" + message + ", data=" + data);
+        Result<T> result; // 事件流日志临时变量
+        result = new Result<>(code, message, data);
+        log.info("Result.error 事件流: 返回, 结果: " + result);
+        return result;
     }
 
     // ===== getter/setter =====

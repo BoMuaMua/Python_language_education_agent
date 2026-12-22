@@ -1,5 +1,6 @@
 package com.python_language_education_agent.auth.interceptor;
 
+import lombok.extern.slf4j.Slf4j;
 import com.python_language_education_agent.auth.annotation.RequireRole;
 import com.python_language_education_agent.auth.config.JwtProperties;
 import com.python_language_education_agent.auth.context.UserContext;
@@ -22,6 +23,7 @@ import jakarta.servlet.http.HttpServletResponse;
  * 3. 校验角色权限（受 role.permission.enabled 开关控制）
  */
 @Component
+@Slf4j
 public class AuthInterceptor implements HandlerInterceptor {
 
     private final JwtUtil jwtUtil;
@@ -40,16 +42,22 @@ public class AuthInterceptor implements HandlerInterceptor {
 
     @Override
     public boolean preHandle(HttpServletRequest request, HttpServletResponse response, Object handler) throws Exception {
+        log.info("AuthInterceptor.preHandle 事件流: 进入, request=" + request + ", response=" + response + ", handler=" + handler);
+        boolean result; // 事件流日志临时变量
         // 非 Controller 方法直接放行
         if (!(handler instanceof HandlerMethod)) {
-            return true;
+            result = true;
+            log.info("AuthInterceptor.preHandle 事件流: 返回, 结果: " + result);
+            return result;
         }
 
         HandlerMethod handlerMethod = (HandlerMethod) handler;
 
         // 如果认证未启用，直接放行
         if (!authEnabled) {
-            return true;
+            result = true;
+            log.info("AuthInterceptor.preHandle 事件流: 返回, 结果: " + result);
+            return result;
         }
 
         // 1. 提取 Token
@@ -76,11 +84,15 @@ public class AuthInterceptor implements HandlerInterceptor {
             checkRolePermission(handlerMethod, role);
         }
 
-        return true;
+        result = true;
+        log.info("AuthInterceptor.preHandle 事件流: 返回, 结果: " + result);
+        return result;
     }
 
     @Override
     public void afterCompletion(HttpServletRequest request, HttpServletResponse response, Object handler, Exception ex) throws Exception {
+        log.info("AuthInterceptor.afterCompletion 事件流: 进入, request=" + request + ", response=" + response + ", handler=" + handler + ", ex=[异常]");
+        log.error("AuthInterceptor.afterCompletion 报错内容: " + ex.getMessage(), ex);
         // 请求结束后清除上下文
         UserContext.clear();
     }
@@ -89,17 +101,24 @@ public class AuthInterceptor implements HandlerInterceptor {
      * 从请求头中提取 Token
      */
     private String extractToken(HttpServletRequest request) {
+        log.info("AuthInterceptor.extractToken 事件流: 进入, request=" + request);
+        String result; // 事件流日志临时变量
         String header = request.getHeader(jwtProperties.getHeader());
         if (header != null && header.startsWith(jwtProperties.getPrefix())) {
-            return header.substring(jwtProperties.getPrefix().length());
+            result = header.substring(jwtProperties.getPrefix().length());
+            log.info("AuthInterceptor.extractToken 事件流: 返回, 结果: " + result);
+            return result;
         }
-        return null;
+        result = null;
+        log.info("AuthInterceptor.extractToken 事件流: 返回, 结果: " + result);
+        return result;
     }
 
     /**
      * 校验角色权限
      */
     private void checkRolePermission(HandlerMethod handlerMethod, Integer userRole) {
+        log.info("AuthInterceptor.checkRolePermission 事件流: 进入, handlerMethod=" + handlerMethod + ", userRole=" + userRole);
         // 先检查方法上的注解
         RequireRole requireRole = handlerMethod.getMethodAnnotation(RequireRole.class);
 

@@ -1,5 +1,6 @@
 package com.python_language_education_agent.service;
 
+import lombok.extern.slf4j.Slf4j;
 import com.python_language_education_agent.common.BusinessException;
 import com.python_language_education_agent.entity.InterventionPlan;
 import com.python_language_education_agent.entity.LearningSession;
@@ -21,6 +22,7 @@ import java.util.Map;
  * 生成风险项清单（RiskChecklist），并支持干预方案（InterventionPlan）的创建与下发。
  */
 @Service
+@Slf4j
 public class RiskService {
 
     private final RiskChecklistMapper riskMapper;
@@ -45,6 +47,8 @@ public class RiskService {
      * @return 风险评分结果
      */
     public Map<String, Object> assessRisk(Integer studentId) {
+        log.info("RiskService.assessRisk 事件流: 进入, studentId=" + studentId);
+        Map<String, Object> __logResult; // 事件流日志临时变量
         List<LearningSession> sessions = sessionMapper.findByUserId(studentId);
         List<Map<String, Object>> riskItems = new ArrayList<>();
         int totalScore = 0;
@@ -100,13 +104,17 @@ public class RiskService {
         result.put("riskLevel", riskLevel);
         result.put("riskLevelName", riskLevelName);
         result.put("riskItems", riskItems);
-        return result;
+        __logResult = result;
+        log.info("RiskService.assessRisk 事件流: 返回, 结果: " + __logResult);
+        return __logResult;
     }
 
     /**
      * 记录风险项（挂到指定干预方案下）
      */
     public Integer recordRisk(Integer planId, Integer studentId, Integer unitId, Integer riskType, String riskDetail) {
+        log.info("RiskService.recordRisk 事件流: 进入, planId=" + planId + ", studentId=" + studentId + ", unitId=" + unitId + ", riskType=" + riskType + ", riskDetail=" + riskDetail);
+        Integer result; // 事件流日志临时变量
         if (planId == null || planId <= 0) {
             throw new BusinessException("干预方案 ID 无效");
         }
@@ -123,33 +131,45 @@ public class RiskService {
         checklist.setRiskType(riskType);
         checklist.setRiskDetail(riskDetail);
         checklist.setCreateTime(LocalDateTime.now());
-        return riskMapper.insert(checklist);
+        result = riskMapper.insert(checklist);
+        log.info("RiskService.recordRisk 事件流: 返回, 结果: " + result);
+        return result;
     }
 
     /**
      * 查询干预方案下的风险项
      */
     public List<RiskChecklist> getPlanRisks(Integer planId) {
+        log.info("RiskService.getPlanRisks 事件流: 进入, planId=" + planId);
+        List<RiskChecklist> result; // 事件流日志临时变量
         if (planId == null || planId <= 0) {
             throw new BusinessException("干预方案 ID 无效");
         }
-        return riskMapper.findByPlanId(planId);
+        result = riskMapper.findByPlanId(planId);
+        log.info("RiskService.getPlanRisks 事件流: 返回, 结果: " + result);
+        return result;
     }
 
     /**
      * 查询学生风险项列表
      */
     public List<RiskChecklist> getStudentRisks(Integer studentId) {
+        log.info("RiskService.getStudentRisks 事件流: 进入, studentId=" + studentId);
+        List<RiskChecklist> result; // 事件流日志临时变量
         if (studentId == null || studentId <= 0) {
             throw new BusinessException("学生 ID 无效");
         }
-        return riskMapper.findByStudentId(studentId);
+        result = riskMapper.findByStudentId(studentId);
+        log.info("RiskService.getStudentRisks 事件流: 返回, 结果: " + result);
+        return result;
     }
 
     /**
      * 创建干预方案
      */
     public Integer createPlan(Integer teacherId, Integer studentId, Integer riskLevel, String content) {
+        log.info("RiskService.createPlan 事件流: 进入, teacherId=" + teacherId + ", studentId=" + studentId + ", riskLevel=" + riskLevel + ", content=" + content);
+        Integer result; // 事件流日志临时变量
         if (studentId == null || studentId <= 0) {
             throw new BusinessException("学生 ID 无效");
         }
@@ -166,13 +186,16 @@ public class RiskService {
         plan.setContent(content);
         plan.setStatus(0);
         plan.setCreateTime(LocalDateTime.now());
-        return planMapper.insert(plan);
+        result = planMapper.insert(plan);
+        log.info("RiskService.createPlan 事件流: 返回, 结果: " + result);
+        return result;
     }
 
     /**
      * 下发干预方案（草稿 → 已下发）
      */
     public void issuePlan(Integer planId, Integer teacherId) {
+        log.info("RiskService.issuePlan 事件流: 进入, planId=" + planId + ", teacherId=" + teacherId);
         InterventionPlan plan = planMapper.findByPlanId(planId);
         if (plan == null) {
             throw new BusinessException("干预方案不存在");
@@ -191,6 +214,7 @@ public class RiskService {
      * 完成干预方案（已下发 → 已完成）
      */
     public void completePlan(Integer planId, Integer teacherId) {
+        log.info("RiskService.completePlan 事件流: 进入, planId=" + planId + ", teacherId=" + teacherId);
         InterventionPlan plan = planMapper.findByPlanId(planId);
         if (plan == null) {
             throw new BusinessException("干预方案不存在");
@@ -209,24 +233,36 @@ public class RiskService {
      * 查询干预方案详情
      */
     public InterventionPlan getPlan(Integer planId) {
+        log.info("RiskService.getPlan 事件流: 进入, planId=" + planId);
+        InterventionPlan result; // 事件流日志临时变量
         InterventionPlan plan = planMapper.findByPlanId(planId);
         if (plan == null) {
             throw new BusinessException("干预方案不存在");
         }
-        return plan;
+        result = plan;
+        log.info("RiskService.getPlan 事件流: 返回, 结果: " + result);
+        return result;
     }
 
     /**
      * 按学生查询干预方案
      */
     public List<InterventionPlan> getStudentPlans(Integer studentId) {
-        return planMapper.findByStudentId(studentId);
+        log.info("RiskService.getStudentPlans 事件流: 进入, studentId=" + studentId);
+        List<InterventionPlan> result; // 事件流日志临时变量
+        result = planMapper.findByStudentId(studentId);
+        log.info("RiskService.getStudentPlans 事件流: 返回, 结果: " + result);
+        return result;
     }
 
     /**
      * 按教师查询干预方案
      */
     public List<InterventionPlan> getTeacherPlans(Integer teacherId) {
-        return planMapper.findByTeacherId(teacherId);
+        log.info("RiskService.getTeacherPlans 事件流: 进入, teacherId=" + teacherId);
+        List<InterventionPlan> result; // 事件流日志临时变量
+        result = planMapper.findByTeacherId(teacherId);
+        log.info("RiskService.getTeacherPlans 事件流: 返回, 结果: " + result);
+        return result;
     }
 }

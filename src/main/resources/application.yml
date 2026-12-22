@@ -7,7 +7,7 @@ spring:
 
 # 鉴权配置
 auth:
-  enabled: true
+  enabled: false
 # JWT 配置
 jwt:
   secret: ${JWT_SECRET:your-256-bit-secret-key-change-in-production-must-be-at-least-32-chars}
@@ -18,7 +18,7 @@ jwt:
 # 角色权限配置
 role:
   permission:
-    enabled: true  # 是否启用角色权限校验
+    enabled: false  # 是否启用角色权限校验
 
 # 接口文档
 springdoc:

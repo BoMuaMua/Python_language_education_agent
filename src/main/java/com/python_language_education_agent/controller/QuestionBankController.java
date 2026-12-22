@@ -1,5 +1,6 @@
 package com.python_language_education_agent.controller;
 
+import lombok.extern.slf4j.Slf4j;
 import com.python_language_education_agent.auth.annotation.RequireRole;
 import com.python_language_education_agent.auth.context.UserContext;
 import com.python_language_education_agent.common.BusinessException;
@@ -17,6 +18,7 @@ import java.util.Map;
  */
 @RestController
 @RequestMapping("/api/questions")
+@Slf4j
 public class QuestionBankController {
 
     private final QuestionBankService questionService;
@@ -31,21 +33,29 @@ public class QuestionBankController {
     @PostMapping
     @RequireRole({2, 3})
     public Result<Map<String, Object>> createQuestion(@RequestBody QuestionBank question) {
+        log.info("QuestionBankController.createQuestion 事件流: 进入, question=" + question);
+        Result<Map<String, Object>> result; // 事件流日志临时变量
         Integer questionId = questionService.createQuestion(question);
         Map<String, Object> data = new LinkedHashMap<>();
         data.put("questionId", questionId);
-        return Result.success(data);
+        result = Result.success(data);
+        log.info("QuestionBankController.createQuestion 事件流: 返回, 结果: " + result);
+        return result;
     }
 
     /**
-     * GET /api/questions — 题目列表（可按语法单元/难度/章节筛选）
+     * GET /api/questions — 题目列表（可按节/难度/章节筛选）
      */
     @GetMapping
     public Result<List<QuestionBank>> listQuestions(
-            @RequestParam(required = false) String grammarUnit,
+            @RequestParam(required = false) Integer sectionId,
             @RequestParam(required = false) Integer difficulty,
             @RequestParam(required = false) Integer chapId) {
-        return Result.success(questionService.listQuestions(grammarUnit, difficulty, chapId));
+                log.info("QuestionBankController.listQuestions 事件流: 进入, sectionId=" + sectionId + ", difficulty=" + difficulty + ", chapId=" + chapId);
+                Result<List<QuestionBank>> result; // 事件流日志临时变量
+        result = Result.success(questionService.listQuestions(sectionId, difficulty, chapId));
+        log.info("QuestionBankController.listQuestions 事件流: 返回, 结果: " + result);
+        return result;
     }
 
     /**
@@ -53,7 +63,11 @@ public class QuestionBankController {
      */
     @GetMapping("/{questionId}")
     public Result<QuestionBank> getQuestion(@PathVariable Integer questionId) {
-        return Result.success(questionService.getQuestion(questionId));
+        log.info("QuestionBankController.getQuestion 事件流: 进入, questionId=" + questionId);
+        Result<QuestionBank> result; // 事件流日志临时变量
+        result = Result.success(questionService.getQuestion(questionId));
+        log.info("QuestionBankController.getQuestion 事件流: 返回, 结果: " + result);
+        return result;
     }
 
     /**
@@ -62,9 +76,13 @@ public class QuestionBankController {
     @PutMapping("/{questionId}")
     @RequireRole({2, 3})
     public Result<Void> updateQuestion(@PathVariable Integer questionId, @RequestBody QuestionBank question) {
+        log.info("QuestionBankController.updateQuestion 事件流: 进入, questionId=" + questionId + ", question=" + question);
+        Result<Void> result; // 事件流日志临时变量
         question.setQuestionId(questionId);
         questionService.updateQuestion(question);
-        return Result.success(null);
+        result = Result.success(null);
+        log.info("QuestionBankController.updateQuestion 事件流: 返回, 结果: " + result);
+        return result;
     }
 
     /**
@@ -73,8 +91,12 @@ public class QuestionBankController {
     @DeleteMapping("/{questionId}")
     @RequireRole({2, 3})
     public Result<Void> deleteQuestion(@PathVariable Integer questionId) {
+        log.info("QuestionBankController.deleteQuestion 事件流: 进入, questionId=" + questionId);
+        Result<Void> result; // 事件流日志临时变量
         questionService.deleteQuestion(questionId);
-        return Result.success(null);
+        result = Result.success(null);
+        log.info("QuestionBankController.deleteQuestion 事件流: 返回, 结果: " + result);
+        return result;
     }
 
     /**
@@ -82,7 +104,11 @@ public class QuestionBankController {
      */
     @GetMapping("/{questionId}/tips")
     public Result<Map<String, Object>> getTips(@PathVariable Integer questionId, @RequestParam Integer tipLevel) {
-        return Result.success(questionService.getTips(questionId, tipLevel));
+        log.info("QuestionBankController.getTips 事件流: 进入, questionId=" + questionId + ", tipLevel=" + tipLevel);
+        Result<Map<String, Object>> result; // 事件流日志临时变量
+        result = Result.success(questionService.getTips(questionId, tipLevel));
+        log.info("QuestionBankController.getTips 事件流: 返回, 结果: " + result);
+        return result;
     }
 
     /**
@@ -90,16 +116,24 @@ public class QuestionBankController {
      */
     @GetMapping("/count")
     public Result<Map<String, Object>> countQuestions() {
+        log.info("QuestionBankController.countQuestions 事件流: 进入");
+        Result<Map<String, Object>> result; // 事件流日志临时变量
         Map<String, Object> data = new LinkedHashMap<>();
         data.put("count", questionService.countQuestions());
-        return Result.success(data);
+        result = Result.success(data);
+        log.info("QuestionBankController.countQuestions 事件流: 返回, 结果: " + result);
+        return result;
     }
 
     private Integer getCurrentUserId() {
+        log.info("QuestionBankController.getCurrentUserId 事件流: 进入");
+        Integer result; // 事件流日志临时变量
         UserContext.CurrentUser user = UserContext.getCurrentUser();
         if (user == null) {
             throw new BusinessException(401, "未登录");
         }
-        return user.getUserId();
+        result = user.getUserId();
+        log.info("QuestionBankController.getCurrentUserId 事件流: 返回, 结果: " + result);
+        return result;
     }
 }

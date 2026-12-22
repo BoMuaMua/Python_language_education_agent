@@ -1,6 +1,10 @@
 package com.python_language_education_agent.entity;
 
+import lombok.extern.slf4j.Slf4j;
+
+
 // 主链路环节标识枚举(Eventlog.agentRole取值收敛: 内环五环节 + 外环教师干预侧)
+@Slf4j
 public enum AgentRole {
     NON_MAIN(0, "非主链路"),
     // 内环: 学生侧主链路五环节
@@ -33,11 +37,17 @@ public enum AgentRole {
 
     // 按code反查枚举(供事件写入/回放时转换)
     public static AgentRole fromCode(int code) {
+        log.info("AgentRole.fromCode 事件流: 进入, code=[已脱敏]");
+        AgentRole result; // 事件流日志临时变量
         for (AgentRole r : values()) {
             if (r.code == code) {
-                return r;
+                result = r;
+                log.info("AgentRole.fromCode 事件流: 返回, 结果: " + result);
+                return result;
             }
         }
-        return NON_MAIN;
+        result = NON_MAIN;
+        log.info("AgentRole.fromCode 事件流: 返回, 结果: " + result);
+        return result;
     }
 }

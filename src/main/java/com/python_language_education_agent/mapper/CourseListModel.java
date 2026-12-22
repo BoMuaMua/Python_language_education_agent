@@ -1,6 +1,6 @@
 package com.python_language_education_agent.mapper;
 
-import com.python_language_education_agent.entity.Course;
+import com.python_language_education_agent.entity.vo.CourseList;
 import gaarason.database.contract.connection.GaarasonDataSource;
 import gaarason.database.eloquent.Model;
 import gaarason.database.query.QueryBuilder;
@@ -9,14 +9,15 @@ import org.springframework.context.annotation.Lazy;
 import org.springframework.stereotype.Component;
 
 /**
- * 课程数据模型 (gaarason ORM)
+ * 课程列表数据模型 (gaarason ORM)
+ * CourseList 是 course_sections 表的精简视图实体（5 字段），用专属 Model 查询
  */
 @Component
-public class CourseModel extends Model<QueryBuilder<Course, Integer>, Course, Integer> {
+public class CourseListModel extends Model<QueryBuilder<CourseList, Integer>, CourseList, Integer> {
 
     private GaarasonDataSource gaarasonDataSource;
 
-    public CourseModel() {
+    public CourseListModel() {
     }
 
     @Override

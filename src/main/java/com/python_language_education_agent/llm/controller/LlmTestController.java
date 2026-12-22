@@ -1,5 +1,7 @@
 package com.python_language_education_agent.llm.controller;
 
+import lombok.extern.slf4j.Slf4j;
+import com.python_language_education_agent.entity.vo.ChatVo;
 import dev.langchain4j.model.chat.ChatModel;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.lang.Nullable;
@@ -14,6 +16,7 @@ import java.util.Map;
  */
 @RestController
 @RequestMapping("/api/test")
+@Slf4j
 public class LlmTestController {
 
     private final ChatModel chatModel;
@@ -28,11 +31,15 @@ public class LlmTestController {
      */
     @GetMapping("/status")
     public Map<String, Object> status() {
+        log.info("LlmTestController.status 事件流: 进入");
+        Map<String, Object> result; // 事件流日志临时变量
         boolean configured = chatModel != null;
-        return Map.of(
+        result = Map.of(
                 "configured", configured,
                 "message", configured ? "LLM 已配置, 可以对话" : "LLM 未配置, 请在 application.yml 填入 api-key 和 base-url"
         );
+        log.info("LlmTestController.status 事件流: 返回, 结果: " + result);
+        return result;
     }
 
     /**
@@ -41,19 +48,30 @@ public class LlmTestController {
      * 返回体: {"reply": "..."}
      */
     @PostMapping("/chat")
-    public Map<String, String> chat(@RequestBody Map<String, String> request) {
-        String userMessage = request.getOrDefault("message", "");
+    public Map<String, String> chat(@RequestBody ChatVo vo) {
+        log.info("LlmTestController.chat 事件流: 进入, vo=" + vo);
+        Map<String, String> result; // 事件流日志临时变量
+        String userMessage = vo.getMessage() != null ? vo.getMessage() : "";
         if (userMessage.isBlank()) {
-            return Map.of("reply", "[错误] message 不能为空");
+            result = Map.of("reply", "[错误] message 不能为空");
+            log.info("LlmTestController.chat 事件流: 返回, 结果: " + result);
+            return result;
         }
         if (chatModel == null) {
-            return Map.of("reply", "[LLM 未配置] 请在 application.yml 中填入 api-key 和 base-url, 然后重启服务");
+            result = Map.of("reply", "[LLM 未配置] 请在 application.yml 中填入 api-key 和 base-url, 然后重启服务");
+            log.info("LlmTestController.chat 事件流: 返回, 结果: " + result);
+            return result;
         }
         try {
             String reply = chatModel.chat(userMessage);
-            return Map.of("reply", reply);
+            result = Map.of("reply", reply);
+            log.info("LlmTestController.chat 事件流: 返回, 结果: " + result);
+            return result;
         } catch (Exception e) {
-            return Map.of("reply", "[LLM 调用失败] " + e.getMessage());
+            log.error("LlmTestController.chat 执行出错: " + e.getMessage(), e);
+            result = Map.of("reply", "[LLM 调用失败] " + e.getMessage());
+            log.info("LlmTestController.chat 事件流: 返回, 结果: " + result);
+            return result;
         }
     }
 }

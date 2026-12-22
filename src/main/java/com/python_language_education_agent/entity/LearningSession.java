@@ -2,9 +2,15 @@ package com.python_language_education_agent.entity;
 
 import gaarason.database.annotation.Primary;
 import gaarason.database.annotation.Table;
+import lombok.AllArgsConstructor;
+import lombok.Data;
+import lombok.NoArgsConstructor;
 
 import java.time.LocalDateTime;
 
+@Data
+@NoArgsConstructor
+@AllArgsConstructor
 @Table(name = "learning_sessions")
 public class LearningSession {
 
@@ -28,36 +34,4 @@ public class LearningSession {
     private LocalDateTime startTime; // 开始时间
 
     private LocalDateTime lastActiveTime; // 最近活跃时间
-
-    // ===== getter/setter =====
-
-    public String getSessionId() { return sessionId; }
-    public void setSessionId(String sessionId) { this.sessionId = sessionId; }
-
-    public Integer getUserId() { return userId; }
-    public void setUserId(Integer userId) { this.userId = userId; }
-
-    public Integer getCourseId() { return courseId; }
-    public void setCourseId(Integer courseId) { this.courseId = courseId; }
-
-    public Integer getChapId() { return chapId; }
-    public void setChapId(Integer chapId) { this.chapId = chapId; }
-
-    public Integer getCurrentLevel() { return currentLevel; }
-    public void setCurrentLevel(Integer currentLevel) { this.currentLevel = currentLevel; }
-
-    public Integer getFailCount() { return failCount; }
-    public void setFailCount(Integer failCount) { this.failCount = failCount; }
-
-    public Integer getHelpCount() { return helpCount; }
-    public void setHelpCount(Integer helpCount) { this.helpCount = helpCount; }
-
-    public Integer getStatus() { return status; }
-    public void setStatus(Integer status) { this.status = status; }
-
-    public LocalDateTime getStartTime() { return startTime; }
-    public void setStartTime(LocalDateTime startTime) { this.startTime = startTime; }
-
-    public LocalDateTime getLastActiveTime() { return lastActiveTime; }
-    public void setLastActiveTime(LocalDateTime lastActiveTime) { this.lastActiveTime = lastActiveTime; }
 }

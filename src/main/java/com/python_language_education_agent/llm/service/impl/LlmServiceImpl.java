@@ -30,45 +30,73 @@ public class LlmServiceImpl implements LlmService {
 
     @Override
     public String chat(String userMessage) {
-        return callLlm(userMessage);
+        log.info("LlmServiceImpl.chat 事件流: 进入, userMessage=" + userMessage);
+        String result; // 事件流日志临时变量
+        result = callLlm(userMessage);
+        log.info("LlmServiceImpl.chat 事件流: 返回, 结果: " + result);
+        return result;
     }
 
     @Override
     public String chatWithSystem(String systemPrompt, String userMessage) {
+        log.info("LlmServiceImpl.chatWithSystem 事件流: 进入, systemPrompt=" + systemPrompt + ", userMessage=" + userMessage);
+        String result; // 事件流日志临时变量
         String fullPrompt = systemPrompt + "\n\n用户: " + userMessage;
-        return callLlm(fullPrompt);
+        result = callLlm(fullPrompt);
+        log.info("LlmServiceImpl.chatWithSystem 事件流: 返回, 结果: " + result);
+        return result;
     }
 
     @Override
     public String reviewCode(String code) {
+        log.info("LlmServiceImpl.reviewCode 事件流: 进入, code=[已脱敏]");
+        String result; // 事件流日志临时变量
         String prompt = "请审查以下Python代码, 指出错误并给出修改建议:\n```python\n" + code + "\n```";
-        return callLlm(prompt);
+        result = callLlm(prompt);
+        log.info("LlmServiceImpl.reviewCode 事件流: 返回, 结果: " + result);
+        return result;
     }
 
     @Override
     public String analyzeStudentData(String studentData) {
+        log.info("LlmServiceImpl.analyzeStudentData 事件流: 进入, studentData=" + studentData);
+        String result; // 事件流日志临时变量
         String prompt = "请分析以下学生答题数据, 给出学习风险评级和教学建议:\n" + studentData;
-        return callLlm(prompt);
+        result = callLlm(prompt);
+        log.info("LlmServiceImpl.analyzeStudentData 事件流: 返回, 结果: " + result);
+        return result;
     }
 
     @Override
     public String generateLectureCard(String unitName) {
+        log.info("LlmServiceImpl.generateLectureCard 事件流: 进入, unitName=" + unitName);
+        String result; // 事件流日志临时变量
         String prompt = "请为Python语法单元「" + unitName + "」生成讲解卡, 包含: 概念说明、代码示例、常见错误、练习题";
-        return callLlm(prompt);
+        result = callLlm(prompt);
+        log.info("LlmServiceImpl.generateLectureCard 事件流: 返回, 结果: " + result);
+        return result;
     }
 
     /**
      * 统一 LLM 调用入口
      */
     private String callLlm(String userMessage) {
+        log.info("LlmServiceImpl.callLlm 事件流: 进入, userMessage=" + userMessage);
+        String result; // 事件流日志临时变量
         if (chatModel == null) {
-            return "[LLM 未配置] 请在 application.yml 中填入 api-key 和 base-url";
+            result = "[LLM 未配置] 请在 application.yml 中填入 api-key 和 base-url";
+            log.info("LlmServiceImpl.callLlm 事件流: 返回, 结果: " + result);
+            return result;
         }
         try {
-            return chatModel.chat(userMessage);
+            result = chatModel.chat(userMessage);
+            log.info("LlmServiceImpl.callLlm 事件流: 返回, 结果: " + result);
+            return result;
         } catch (Exception e) {
             log.error("LLM 调用失败", e);
-            return "[LLM 调用失败] " + e.getMessage();
+            result = "[LLM 调用失败] " + e.getMessage();
+            log.info("LlmServiceImpl.callLlm 事件流: 返回, 结果: " + result);
+            return result;
         }
     }
 }

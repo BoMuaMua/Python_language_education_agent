@@ -1,7 +1,11 @@
 package com.python_language_education_agent.controller;
 
+import lombok.extern.slf4j.Slf4j;
 import com.python_language_education_agent.common.Result;
 import com.python_language_education_agent.entity.LearningSession;
+import com.python_language_education_agent.entity.vo.CreateSessionVo;
+import com.python_language_education_agent.entity.vo.UpdateSessionVo;
+import com.python_language_education_agent.entity.vo.UpdateLevelVo;
 import com.python_language_education_agent.service.LearningSessionService;
 import com.python_language_education_agent.auth.context.UserContext;
 import com.python_language_education_agent.common.BusinessException;
@@ -17,6 +21,7 @@ import java.util.stream.Collectors;
  */
 @RestController
 @RequestMapping("/api/sessions")
+@Slf4j
 public class LearningSessionController {
 
     private final LearningSessionService service;
@@ -29,13 +34,15 @@ public class LearningSessionController {
      * 创建会话
      */
     @PostMapping
-    public Result<Map<String, Object>> createSession(@RequestBody Map<String, Object> request) {
+    public Result<Map<String, Object>> createSession(@RequestBody CreateSessionVo vo) {
+        log.info("LearningSessionController.createSession 事件流: 进入, vo=" + vo);
+        Result<Map<String, Object>> result; // 事件流日志临时变量
         Integer userId = getCurrentUserId();
-        Integer courseId = request.get("courseId") != null ? Integer.valueOf(request.get("courseId").toString()) : null;
-        Integer chapId = request.get("chapId") != null ? Integer.valueOf(request.get("chapId").toString()) : null;
 
-        LearningSession session = service.createSession(userId, courseId, chapId);
-        return Result.success("会话创建成功", toMap(session));
+        LearningSession session = service.createSession(userId, vo.getCourseId(), vo.getChapId());
+        result = Result.success("会话创建成功", toMap(session));
+        log.info("LearningSessionController.createSession 事件流: 返回, 结果: " + result);
+        return result;
     }
 
     /**
@@ -43,8 +50,12 @@ public class LearningSessionController {
      */
     @GetMapping("/{sessionId}")
     public Result<Map<String, Object>> getSession(@PathVariable String sessionId) {
+        log.info("LearningSessionController.getSession 事件流: 进入, sessionId=" + sessionId);
+        Result<Map<String, Object>> result; // 事件流日志临时变量
         LearningSession session = service.getSession(sessionId);
-        return Result.success(toMap(session));
+        result = Result.success(toMap(session));
+        log.info("LearningSessionController.getSession 事件流: 返回, 结果: " + result);
+        return result;
     }
 
     /**
@@ -52,9 +63,13 @@ public class LearningSessionController {
      */
     @GetMapping
     public Result<List<Map<String, Object>>> getUserSessions() {
+        log.info("LearningSessionController.getUserSessions 事件流: 进入");
+        Result<List<Map<String, Object>>> result; // 事件流日志临时变量
         Integer userId = getCurrentUserId();
         List<LearningSession> sessions = service.getUserSessions(userId);
-        return Result.success(sessions.stream().map(this::toMap).collect(Collectors.toList()));
+        result = Result.success(sessions.stream().map(this::toMap).collect(Collectors.toList()));
+        log.info("LearningSessionController.getUserSessions 事件流: 返回, 结果: " + result);
+        return result;
     }
 
     /**
@@ -62,24 +77,32 @@ public class LearningSessionController {
      */
     @GetMapping("/active")
     public Result<List<Map<String, Object>>> getActiveSessions() {
+        log.info("LearningSessionController.getActiveSessions 事件流: 进入");
+        Result<List<Map<String, Object>>> result; // 事件流日志临时变量
         Integer userId = getCurrentUserId();
         List<LearningSession> sessions = service.getUserActiveSessions(userId);
-        return Result.success(sessions.stream().map(this::toMap).collect(Collectors.toList()));
+        result = Result.success(sessions.stream().map(this::toMap).collect(Collectors.toList()));
+        log.info("LearningSessionController.getActiveSessions 事件流: 返回, 结果: " + result);
+        return result;
     }
 
     /**
      * 更新会话
      */
     @PutMapping("/{sessionId}")
-    public Result<Map<String, Object>> updateSession(@PathVariable String sessionId, @RequestBody Map<String, Object> request) {
+    public Result<Map<String, Object>> updateSession(@PathVariable String sessionId, @RequestBody UpdateSessionVo vo) {
+        log.info("LearningSessionController.updateSession 事件流: 进入, sessionId=" + sessionId + ", vo=" + vo);
+        Result<Map<String, Object>> result; // 事件流日志临时变量
         LearningSession session = new LearningSession();
         session.setSessionId(sessionId);
-        if (request.get("courseId") != null) session.setCourseId(Integer.valueOf(request.get("courseId").toString()));
-        if (request.get("chapId") != null) session.setChapId(Integer.valueOf(request.get("chapId").toString()));
-        if (request.get("currentLevel") != null) session.setCurrentLevel(Integer.valueOf(request.get("currentLevel").toString()));
+        session.setCourseId(vo.getCourseId());
+        session.setChapId(vo.getChapId());
+        session.setCurrentLevel(vo.getCurrentLevel());
 
         LearningSession updated = service.updateSession(session);
-        return Result.success("会话更新成功", toMap(updated));
+        result = Result.success("会话更新成功", toMap(updated));
+        log.info("LearningSessionController.updateSession 事件流: 返回, 结果: " + result);
+        return result;
     }
 
     /**
@@ -87,8 +110,12 @@ public class LearningSessionController {
      */
     @PostMapping("/{sessionId}/end")
     public Result<Void> endSession(@PathVariable String sessionId) {
+        log.info("LearningSessionController.endSession 事件流: 进入, sessionId=" + sessionId);
+        Result<Void> result; // 事件流日志临时变量
         service.endSession(sessionId);
-        return Result.success("会话已结束", null);
+        result = Result.success("会话已结束", null);
+        log.info("LearningSessionController.endSession 事件流: 返回, 结果: " + result);
+        return result;
     }
 
     /**
@@ -96,8 +123,12 @@ public class LearningSessionController {
      */
     @PostMapping("/{sessionId}/fail")
     public Result<Map<String, Object>> recordFail(@PathVariable String sessionId) {
+        log.info("LearningSessionController.recordFail 事件流: 进入, sessionId=" + sessionId);
+        Result<Map<String, Object>> result; // 事件流日志临时变量
         LearningSession session = service.recordFail(sessionId);
-        return Result.success("失败已记录", toMap(session));
+        result = Result.success("失败已记录", toMap(session));
+        log.info("LearningSessionController.recordFail 事件流: 返回, 结果: " + result);
+        return result;
     }
 
     /**
@@ -105,8 +136,12 @@ public class LearningSessionController {
      */
     @PostMapping("/{sessionId}/reset-fail")
     public Result<Map<String, Object>> resetFail(@PathVariable String sessionId) {
+        log.info("LearningSessionController.resetFail 事件流: 进入, sessionId=" + sessionId);
+        Result<Map<String, Object>> result; // 事件流日志临时变量
         LearningSession session = service.resetFail(sessionId);
-        return Result.success("失败计数已重置", toMap(session));
+        result = Result.success("失败计数已重置", toMap(session));
+        log.info("LearningSessionController.resetFail 事件流: 返回, 结果: " + result);
+        return result;
     }
 
     /**
@@ -114,35 +149,48 @@ public class LearningSessionController {
      */
     @PostMapping("/{sessionId}/help")
     public Result<Map<String, Object>> recordHelp(@PathVariable String sessionId) {
+        log.info("LearningSessionController.recordHelp 事件流: 进入, sessionId=" + sessionId);
+        Result<Map<String, Object>> result; // 事件流日志临时变量
         LearningSession session = service.recordHelp(sessionId);
-        return Result.success("求助已记录", toMap(session));
+        result = Result.success("求助已记录", toMap(session));
+        log.info("LearningSessionController.recordHelp 事件流: 返回, 结果: " + result);
+        return result;
     }
 
     /**
      * 更新披露等级
      */
     @PutMapping("/{sessionId}/level")
-    public Result<Map<String, Object>> updateLevel(@PathVariable String sessionId, @RequestBody Map<String, Object> request) {
-        Integer level = request.get("level") != null ? Integer.valueOf(request.get("level").toString()) : null;
-        LearningSession session = service.updateLevel(sessionId, level);
-        return Result.success("披露等级已更新", toMap(session));
+    public Result<Map<String, Object>> updateLevel(@PathVariable String sessionId, @RequestBody UpdateLevelVo vo) {
+        log.info("LearningSessionController.updateLevel 事件流: 进入, sessionId=" + sessionId + ", vo=" + vo);
+        Result<Map<String, Object>> result; // 事件流日志临时变量
+        LearningSession session = service.updateLevel(sessionId, vo.getLevel());
+        result = Result.success("披露等级已更新", toMap(session));
+        log.info("LearningSessionController.updateLevel 事件流: 返回, 结果: " + result);
+        return result;
     }
 
     /**
      * 获取当前用户 ID（从上下文）
      */
     private Integer getCurrentUserId() {
+        log.info("LearningSessionController.getCurrentUserId 事件流: 进入");
+        Integer result; // 事件流日志临时变量
         UserContext.CurrentUser user = UserContext.getCurrentUser();
         if (user == null) {
             throw new BusinessException(401, "未认证");
         }
-        return user.getUserId();
+        result = user.getUserId();
+        log.info("LearningSessionController.getCurrentUserId 事件流: 返回, 结果: " + result);
+        return result;
     }
 
     /**
      * 转换为 Map
      */
     private Map<String, Object> toMap(LearningSession session) {
+        log.info("LearningSessionController.toMap 事件流: 进入, session=" + session);
+        Map<String, Object> result; // 事件流日志临时变量
         Map<String, Object> map = new HashMap<>();
         map.put("sessionId", session.getSessionId());
         map.put("userId", session.getUserId());
@@ -154,6 +202,8 @@ public class LearningSessionController {
         map.put("status", session.getStatus());
         map.put("startTime", session.getStartTime());
         map.put("lastActiveTime", session.getLastActiveTime());
-        return map;
+        result = map;
+        log.info("LearningSessionController.toMap 事件流: 返回, 结果: " + result);
+        return result;
     }
 }

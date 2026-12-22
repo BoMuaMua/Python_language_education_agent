@@ -1,10 +1,13 @@
 package com.python_language_education_agent.controller;
 
+import lombok.extern.slf4j.Slf4j;
 import com.python_language_education_agent.auth.context.UserContext;
 import com.python_language_education_agent.common.BusinessException;
 import com.python_language_education_agent.common.Result;
 import com.python_language_education_agent.entity.SandboxRun;
 import com.python_language_education_agent.entity.SyntaxUnit;
+import com.python_language_education_agent.entity.vo.RunCodeVo;
+import com.python_language_education_agent.entity.vo.VerifyCodeVo;
 import com.python_language_education_agent.mapper.SyntaxUnitMapper;
 import com.python_language_education_agent.service.SandboxService;
 import org.springframework.web.bind.annotation.*;
@@ -19,6 +22,7 @@ import java.util.stream.Collectors;
  */
 @RestController
 @RequestMapping("/api/sandbox")
+@Slf4j
 public class SandboxController {
 
     private final SandboxService service;
@@ -33,15 +37,15 @@ public class SandboxController {
      * 提交代码运行
      */
     @PostMapping("/run")
-    public Result<Map<String, Object>> runCode(@RequestBody Map<String, Object> request) {
+    public Result<Map<String, Object>> runCode(@RequestBody RunCodeVo vo) {
+        log.info("SandboxController.runCode 事件流: 进入, vo=" + vo);
+        Result<Map<String, Object>> result; // 事件流日志临时变量
         Integer userId = getCurrentUserId();
-        String sessionId = (String) request.get("sessionId");
-        String code = (String) request.get("code");
-        Integer unitId = request.get("unitId") != null ? Integer.valueOf(request.get("unitId").toString()) : null;
-        Integer questionId = request.get("questionId") != null ? Integer.valueOf(request.get("questionId").toString()) : null;
 
-        SandboxRun run = service.submitCode(sessionId, userId, code, unitId, questionId);
-        return Result.success("代码已执行", toMap(run));
+        SandboxRun run = service.submitCode(vo.getSessionId(), userId, vo.getCode(), vo.getUnitId(), vo.getQuestionId());
+        result = Result.success("代码已执行", toMap(run));
+        log.info("SandboxController.runCode 事件流: 返回, 结果: " + result);
+        return result;
     }
 
     /**
@@ -49,8 +53,12 @@ public class SandboxController {
      */
     @GetMapping("/runs/{runId}")
     public Result<Map<String, Object>> getRun(@PathVariable Integer runId) {
+        log.info("SandboxController.getRun 事件流: 进入, runId=" + runId);
+        Result<Map<String, Object>> result; // 事件流日志临时变量
         SandboxRun run = service.getRun(runId);
-        return Result.success(toMap(run));
+        result = Result.success(toMap(run));
+        log.info("SandboxController.getRun 事件流: 返回, 结果: " + result);
+        return result;
     }
 
     /**
@@ -58,8 +66,12 @@ public class SandboxController {
      */
     @GetMapping("/runs/session/{sessionId}")
     public Result<List<Map<String, Object>>> getSessionRuns(@PathVariable String sessionId) {
+        log.info("SandboxController.getSessionRuns 事件流: 进入, sessionId=" + sessionId);
+        Result<List<Map<String, Object>>> result; // 事件流日志临时变量
         List<SandboxRun> runs = service.getSessionRuns(sessionId);
-        return Result.success(runs.stream().map(this::toMap).collect(Collectors.toList()));
+        result = Result.success(runs.stream().map(this::toMap).collect(Collectors.toList()));
+        log.info("SandboxController.getSessionRuns 事件流: 返回, 结果: " + result);
+        return result;
     }
 
     /**
@@ -67,9 +79,13 @@ public class SandboxController {
      */
     @GetMapping("/runs/me")
     public Result<List<Map<String, Object>>> getMyRuns() {
+        log.info("SandboxController.getMyRuns 事件流: 进入");
+        Result<List<Map<String, Object>>> result; // 事件流日志临时变量
         Integer userId = getCurrentUserId();
         List<SandboxRun> runs = service.getUserRuns(userId);
-        return Result.success(runs.stream().map(this::toMap).collect(Collectors.toList()));
+        result = Result.success(runs.stream().map(this::toMap).collect(Collectors.toList()));
+        log.info("SandboxController.getMyRuns 事件流: 返回, 结果: " + result);
+        return result;
     }
 
     /**
@@ -77,8 +93,12 @@ public class SandboxController {
      */
     @GetMapping("/units")
     public Result<List<Map<String, Object>>> listUnits() {
+        log.info("SandboxController.listUnits 事件流: 进入");
+        Result<List<Map<String, Object>>> result; // 事件流日志临时变量
         List<SyntaxUnit> units = unitMapper.findAll();
-        return Result.success(units.stream().map(this::toUnitMap).collect(Collectors.toList()));
+        result = Result.success(units.stream().map(this::toUnitMap).collect(Collectors.toList()));
+        log.info("SandboxController.listUnits 事件流: 返回, 结果: " + result);
+        return result;
     }
 
     /**
@@ -86,27 +106,40 @@ public class SandboxController {
      */
     @GetMapping("/units/{unitId}")
     public Result<Map<String, Object>> getUnit(@PathVariable Integer unitId) {
-        return Result.success(service.getUnitLecture(unitId));
+        log.info("SandboxController.getUnit 事件流: 进入, unitId=" + unitId);
+        Result<Map<String, Object>> result; // 事件流日志临时变量
+        result = Result.success(service.getUnitLecture(unitId));
+        log.info("SandboxController.getUnit 事件流: 返回, 结果: " + result);
+        return result;
     }
 
     /**
      * 微任务验收：执行 test_cases 判定
      */
     @PostMapping("/units/{unitId}/verify")
-    public Result<Map<String, Object>> verifyMicroTask(@PathVariable Integer unitId, @RequestBody Map<String, Object> request) {
-        String code = (String) request.get("code");
-        return Result.success(service.verifyMicroTask(unitId, code));
+    public Result<Map<String, Object>> verifyMicroTask(@PathVariable Integer unitId, @RequestBody VerifyCodeVo vo) {
+        log.info("SandboxController.verifyMicroTask 事件流: 进入, unitId=" + unitId + ", vo=" + vo);
+        Result<Map<String, Object>> result; // 事件流日志临时变量
+        result = Result.success(service.verifyMicroTask(unitId, vo.getCode()));
+        log.info("SandboxController.verifyMicroTask 事件流: 返回, 结果: " + result);
+        return result;
     }
 
     private Integer getCurrentUserId() {
+        log.info("SandboxController.getCurrentUserId 事件流: 进入");
+        Integer result; // 事件流日志临时变量
         UserContext.CurrentUser user = UserContext.getCurrentUser();
         if (user == null) {
             throw new BusinessException(401, "未认证");
         }
-        return user.getUserId();
+        result = user.getUserId();
+        log.info("SandboxController.getCurrentUserId 事件流: 返回, 结果: " + result);
+        return result;
     }
 
     private Map<String, Object> toMap(SandboxRun run) {
+        log.info("SandboxController.toMap 事件流: 进入, run=" + run);
+        Map<String, Object> result; // 事件流日志临时变量
         Map<String, Object> map = new HashMap<>();
         map.put("runId", run.getRunId());
         map.put("sessionId", run.getSessionId());
@@ -119,14 +152,20 @@ public class SandboxController {
         map.put("traceback", run.getTraceback());
         map.put("status", run.getStatus());
         map.put("runTime", run.getRunTime());
-        return map;
+        result = map;
+        log.info("SandboxController.toMap 事件流: 返回, 结果: " + result);
+        return result;
     }
 
     private Map<String, Object> toUnitMap(SyntaxUnit unit) {
+        log.info("SandboxController.toUnitMap 事件流: 进入, unit=" + unit);
+        Map<String, Object> result; // 事件流日志临时变量
         Map<String, Object> map = new HashMap<>();
         map.put("unitId", unit.getUnitId());
         map.put("unitName", unit.getUnitName());
         map.put("orderIndex", unit.getOrderIndex());
-        return map;
+        result = map;
+        log.info("SandboxController.toUnitMap 事件流: 返回, 结果: " + result);
+        return result;
     }
 }

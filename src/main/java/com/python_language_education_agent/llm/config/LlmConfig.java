@@ -27,21 +27,27 @@ public class LlmConfig {
 
     @Bean
     public ChatModel chatModel() {
+        log.info("LlmConfig.chatModel 事件流: 进入");
+        ChatModel result; // 事件流日志临时变量
         AiConfig cfg = aiConfigLoader.getConfig();
         if (cfg == null || cfg.getApiKey() == null || cfg.getApiKey().isBlank()) {
             log.warn("AI 配置缺失或未设置 apiKey, ChatModel 不可用");
-            return null;
+            result = null;
+            log.info("LlmConfig.chatModel 事件流: 返回, 结果: " + result);
+            return result;
         }
 
         log.info("初始化 ChatModel: provider={}, model={}, baseUrl={}",
                 cfg.getProviderId(), cfg.getModelName(), cfg.getApiBaseUrl());
 
-        return OpenAiChatModel.builder()
+        result = OpenAiChatModel.builder()
                 .apiKey(cfg.getApiKey())
                 .baseUrl(cfg.getApiBaseUrl())
                 .modelName(cfg.getModelName())
                 .temperature(0.3)
                 .timeout(Duration.ofSeconds(60))
                 .build();
+        log.info("LlmConfig.chatModel 事件流: 返回, 结果: " + result);
+        return result;
     }
 }

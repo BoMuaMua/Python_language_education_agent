@@ -1,5 +1,11 @@
 package com.python_language_education_agent.llm.controller;
 
+import lombok.extern.slf4j.Slf4j;
+import com.python_language_education_agent.entity.vo.ChatVo;
+import com.python_language_education_agent.entity.vo.ChatWithSystemVo;
+import com.python_language_education_agent.entity.vo.ReviewCodeVo;
+import com.python_language_education_agent.entity.vo.AnalyzeStudentVo;
+import com.python_language_education_agent.entity.vo.GenerateLectureCardVo;
 import com.python_language_education_agent.llm.service.LlmService;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.web.bind.annotation.*;
@@ -12,6 +18,7 @@ import java.util.Map;
  */
 @RestController
 @RequestMapping("/api/llm")
+@Slf4j
 public class LlmController {
 
     private final LlmService llmService;
@@ -26,61 +33,85 @@ public class LlmController {
      */
     @GetMapping("/health")
     public Map<String, Object> health() {
-        return Map.of(
+        log.info("LlmController.health 事件流: 进入");
+        Map<String, Object> result; // 事件流日志临时变量
+        result = Map.of(
                 "status", "ok",
                 "service", "llm",
                 "message", "LLM 服务已加载 (api-key 未填入时调用会返回提示)"
         );
+        log.info("LlmController.health 事件流: 返回, 结果: " + result);
+        return result;
     }
 
     /**
      * 通用对话
      */
     @PostMapping("/chat")
-    public Map<String, String> chat(@RequestBody Map<String, String> request) {
-        String userMessage = request.getOrDefault("message", "");
+    public Map<String, String> chat(@RequestBody ChatVo vo) {
+        log.info("LlmController.chat 事件流: 进入, vo=" + vo);
+        Map<String, String> result; // 事件流日志临时变量
+        String userMessage = vo.getMessage() != null ? vo.getMessage() : "";
         String reply = llmService.chat(userMessage);
-        return Map.of("reply", reply);
+        result = Map.of("reply", reply);
+        log.info("LlmController.chat 事件流: 返回, 结果: " + result);
+        return result;
     }
 
     /**
      * 带系统提示的对话
      */
     @PostMapping("/chat-with-system")
-    public Map<String, String> chatWithSystem(@RequestBody Map<String, String> request) {
-        String systemPrompt = request.getOrDefault("systemPrompt", "");
-        String userMessage = request.getOrDefault("message", "");
+    public Map<String, String> chatWithSystem(@RequestBody ChatWithSystemVo vo) {
+        log.info("LlmController.chatWithSystem 事件流: 进入, vo=" + vo);
+        Map<String, String> result; // 事件流日志临时变量
+        String systemPrompt = vo.getSystemPrompt() != null ? vo.getSystemPrompt() : "";
+        String userMessage = vo.getMessage() != null ? vo.getMessage() : "";
         String reply = llmService.chatWithSystem(systemPrompt, userMessage);
-        return Map.of("reply", reply);
+        result = Map.of("reply", reply);
+        log.info("LlmController.chatWithSystem 事件流: 返回, 结果: " + result);
+        return result;
     }
 
     /**
      * 代码审查
      */
     @PostMapping("/review-code")
-    public Map<String, String> reviewCode(@RequestBody Map<String, String> request) {
-        String code = request.getOrDefault("code", "");
+    public Map<String, String> reviewCode(@RequestBody ReviewCodeVo vo) {
+        log.info("LlmController.reviewCode 事件流: 进入, vo=" + vo);
+        Map<String, String> result; // 事件流日志临时变量
+        String code = vo.getCode() != null ? vo.getCode() : "";
         String review = llmService.reviewCode(code);
-        return Map.of("review", review);
+        result = Map.of("review", review);
+        log.info("LlmController.reviewCode 事件流: 返回, 结果: " + result);
+        return result;
     }
 
     /**
      * 学情分析
      */
     @PostMapping("/analyze-student")
-    public Map<String, String> analyzeStudent(@RequestBody Map<String, String> request) {
-        String studentData = request.getOrDefault("studentData", "");
+    public Map<String, String> analyzeStudent(@RequestBody AnalyzeStudentVo vo) {
+        log.info("LlmController.analyzeStudent 事件流: 进入, vo=" + vo);
+        Map<String, String> result; // 事件流日志临时变量
+        String studentData = vo.getStudentData() != null ? vo.getStudentData() : "";
         String analysis = llmService.analyzeStudentData(studentData);
-        return Map.of("analysis", analysis);
+        result = Map.of("analysis", analysis);
+        log.info("LlmController.analyzeStudent 事件流: 返回, 结果: " + result);
+        return result;
     }
 
     /**
      * 讲解卡生成
      */
     @PostMapping("/generate-lecture-card")
-    public Map<String, String> generateLectureCard(@RequestBody Map<String, String> request) {
-        String unitName = request.getOrDefault("unitName", "");
+    public Map<String, String> generateLectureCard(@RequestBody GenerateLectureCardVo vo) {
+        log.info("LlmController.generateLectureCard 事件流: 进入, vo=" + vo);
+        Map<String, String> result; // 事件流日志临时变量
+        String unitName = vo.getUnitName() != null ? vo.getUnitName() : "";
         String card = llmService.generateLectureCard(unitName);
-        return Map.of("lectureCard", card);
+        result = Map.of("lectureCard", card);
+        log.info("LlmController.generateLectureCard 事件流: 返回, 结果: " + result);
+        return result;
     }
 }

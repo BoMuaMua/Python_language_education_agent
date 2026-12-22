@@ -1,7 +1,11 @@
 package com.python_language_education_agent.auth.controller;
 
+import lombok.extern.slf4j.Slf4j;
 import com.python_language_education_agent.common.Result;
 import com.python_language_education_agent.entity.User;
+import com.python_language_education_agent.entity.vo.RegisterVo;
+import com.python_language_education_agent.entity.vo.LoginVo;
+import com.python_language_education_agent.entity.vo.ChangePasswordVo;
 import com.python_language_education_agent.auth.service.AuthService;
 import com.python_language_education_agent.auth.jwt.JwtUtil;
 import com.python_language_education_agent.auth.context.UserContext;
@@ -18,6 +22,7 @@ import java.util.Map;
  */
 @RestController
 @RequestMapping("/api/auth")
+@Slf4j
 public class AuthController {
 
     private final AuthService authService;
@@ -34,16 +39,10 @@ public class AuthController {
      * 注册
      */
     @PostMapping("/register")
-    public Result<Map<String, Object>> register(@RequestBody Map<String, Object> request) {
-        String phone = (String) request.get("phone");
-        String password = (String) request.get("password");
-        String name = (String) request.get("name");
-        Integer age = request.get("age") != null ? Integer.valueOf(request.get("age").toString()) : null;
-        Integer gender = request.get("gender") != null ? Integer.valueOf(request.get("gender").toString()) : null;
-        String email = (String) request.get("email");
-        Integer role = request.get("role") != null ? Integer.valueOf(request.get("role").toString()) : null;
-
-        User user = authService.register(phone, password, name, age, gender, email, role);
+    public Result<Map<String, Object>> register(@RequestBody RegisterVo vo) {
+        log.info("AuthController.register 事件流: 进入, vo=" + vo);
+        Result<Map<String, Object>> result; // 事件流日志临时变量
+        User user = authService.register(vo.getPhone(), vo.getPassword(), vo.getName(), vo.getAge(), vo.getGender(), vo.getEmail(), vo.getRole());
 
         Map<String, Object> data = new HashMap<>();
         data.put("userId", user.getUserId());
@@ -51,18 +50,19 @@ public class AuthController {
         data.put("name", user.getName());
         data.put("role", user.getRole());
 
-        return Result.success("注册成功", data);
+        result = Result.success("注册成功", data);
+        log.info("AuthController.register 事件流: 返回, 结果: " + result);
+        return result;
     }
 
     /**
      * 登录
      */
     @PostMapping("/login")
-    public Result<Map<String, Object>> login(@RequestBody Map<String, String> request) {
-        String phone = request.get("phone");
-        String password = request.get("password");
-
-        User user = authService.login(phone, password);
+    public Result<Map<String, Object>> login(@RequestBody LoginVo vo) {
+        log.info("AuthController.login 事件流: 进入, vo=" + vo);
+        Result<Map<String, Object>> result; // 事件流日志临时变量
+        User user = authService.login(vo.getPhone(), vo.getPassword());
 
         // 生成 JWT Token
         String token = jwtUtil.generateToken(user.getUserId(), user.getPhone(), user.getRole());
@@ -74,7 +74,9 @@ public class AuthController {
         data.put("role", user.getRole());
         data.put("token", token);
 
-        return Result.success("登录成功", data);
+        result = Result.success("登录成功", data);
+        log.info("AuthController.login 事件流: 返回, 结果: " + result);
+        return result;
     }
 
     /**
@@ -82,28 +84,33 @@ public class AuthController {
      */
     @PostMapping("/logout")
     public Result<Void> logout(HttpServletRequest request) {
+        log.info("AuthController.logout 事件流: 进入, request=" + request);
+        Result<Void> result; // 事件流日志临时变量
         String token = extractToken(request);
         if (token != null && !token.isEmpty()) {
             jwtUtil.invalidateToken(token);
         }
-        return Result.success("登出成功", null);
+        result = Result.success("登出成功", null);
+        log.info("AuthController.logout 事件流: 返回, 结果: " + result);
+        return result;
     }
 
     /**
      * 修改密码（需验证旧密码）
      */
     @PutMapping("/password")
-    public Result<Void> changePassword(@RequestBody Map<String, String> request) {
+    public Result<Void> changePassword(@RequestBody ChangePasswordVo vo) {
+        log.info("AuthController.changePassword 事件流: 进入, vo=" + vo);
+        Result<Void> result; // 事件流日志临时变量
         UserContext.CurrentUser currentUser = UserContext.getCurrentUser();
         if (currentUser == null) {
             throw new BusinessException(401, "未认证");
         }
 
-        String oldPassword = request.get("oldPassword");
-        String newPassword = request.get("newPassword");
-
-        authService.changePassword(currentUser.getUserId(), oldPassword, newPassword);
-        return Result.success("密码修改成功", null);
+        authService.changePassword(currentUser.getUserId(), vo.getOldPassword(), vo.getNewPassword());
+        result = Result.success("密码修改成功", null);
+        log.info("AuthController.changePassword 事件流: 返回, 结果: " + result);
+        return result;
     }
 
     /**
@@ -111,6 +118,8 @@ public class AuthController {
      */
     @GetMapping("/me")
     public Result<Map<String, Object>> me() {
+        log.info("AuthController.me 事件流: 进入");
+        Result<Map<String, Object>> result; // 事件流日志临时变量
         UserContext.CurrentUser currentUser = UserContext.getCurrentUser();
         if (currentUser == null) {
             throw new BusinessException(401, "未认证");
@@ -127,7 +136,9 @@ public class AuthController {
         data.put("email", user.getEmail());
         data.put("role", user.getRole());
 
-        return Result.success(data);
+        result = Result.success(data);
+        log.info("AuthController.me 事件流: 返回, 结果: " + result);
+        return result;
     }
 
     /**
@@ -135,19 +146,29 @@ public class AuthController {
      */
     @GetMapping("/status")
     public Result<Map<String, Object>> status() {
+        log.info("AuthController.status 事件流: 进入");
+        Result<Map<String, Object>> result; // 事件流日志临时变量
         Map<String, Object> data = new HashMap<>();
         data.put("authEnabled", authService.isAuthEnabled());
-        return Result.success(data);
+        result = Result.success(data);
+        log.info("AuthController.status 事件流: 返回, 结果: " + result);
+        return result;
     }
 
     /**
      * 从请求头中提取 Token
      */
     private String extractToken(HttpServletRequest request) {
+        log.info("AuthController.extractToken 事件流: 进入, request=" + request);
+        String result; // 事件流日志临时变量
         String header = request.getHeader(jwtProperties.getHeader());
         if (header != null && header.startsWith(jwtProperties.getPrefix())) {
-            return header.substring(jwtProperties.getPrefix().length());
+            result = header.substring(jwtProperties.getPrefix().length());
+            log.info("AuthController.extractToken 事件流: 返回, 结果: " + result);
+            return result;
         }
-        return null;
+        result = null;
+        log.info("AuthController.extractToken 事件流: 返回, 结果: " + result);
+        return result;
     }
 }

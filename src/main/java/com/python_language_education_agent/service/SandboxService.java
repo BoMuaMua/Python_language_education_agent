@@ -1,5 +1,6 @@
 package com.python_language_education_agent.service;
 
+import lombok.extern.slf4j.Slf4j;
 import com.python_language_education_agent.common.BusinessException;
 import com.python_language_education_agent.entity.SandboxRun;
 import com.python_language_education_agent.entity.SyntaxUnit;
@@ -19,6 +20,7 @@ import java.util.concurrent.TimeUnit;
  * 代码沙箱服务：提交代码 → 执行 → stdout/stderr/traceback 回写
  */
 @Service
+@Slf4j
 public class SandboxService {
 
     private final SandboxRunMapper runMapper;
@@ -40,6 +42,8 @@ public class SandboxService {
      * @return 运行记录
      */
     public SandboxRun submitCode(String sessionId, Integer userId, String code, Integer unitId, Integer questionId) {
+        log.info("SandboxService.submitCode 事件流: 进入, sessionId=" + sessionId + ", userId=" + userId + ", code=[已脱敏], unitId=" + unitId + ", questionId=" + questionId);
+        SandboxRun result; // 事件流日志临时变量
         if (sessionId == null || sessionId.isBlank()) {
             throw new BusinessException("会话号不能为空");
         }
@@ -63,13 +67,16 @@ public class SandboxService {
 
         // 执行代码
         executeCode(run);
-        return runMapper.findByRunId(runId);
+        result = runMapper.findByRunId(runId);
+        log.info("SandboxService.submitCode 事件流: 返回, 结果: " + result);
+        return result;
     }
 
     /**
      * 执行代码（本地 Python 沙箱）
      */
     private void executeCode(SandboxRun run) {
+        log.info("SandboxService.executeCode 事件流: 进入, run=" + run);
         try {
             ProcessBuilder pb = new ProcessBuilder("python", "-c", run.getCodeContent());
             pb.redirectErrorStream(false);
@@ -106,6 +113,7 @@ public class SandboxService {
                 run.setTraceback(extractTraceback(stderr.toString()));
             }
         } catch (Exception e) {
+            log.error("SandboxService.executeCode 执行出错: " + e.getMessage(), e);
             run.setStatus(2);
             run.setStderr("执行异常: " + e.getMessage());
             run.setTraceback(e.toString());
@@ -118,42 +126,62 @@ public class SandboxService {
      * 从 stderr 提取 traceback
      */
     private String extractTraceback(String stderr) {
+        log.info("SandboxService.extractTraceback 事件流: 进入, stderr=" + stderr);
+        String result; // 事件流日志临时变量
         if (stderr == null || !stderr.contains("Traceback")) {
-            return null;
+            result = null;
+            log.info("SandboxService.extractTraceback 事件流: 返回, 结果: " + result);
+            return result;
         }
         int idx = stderr.indexOf("Traceback");
-        return stderr.substring(idx);
+        result = stderr.substring(idx);
+        log.info("SandboxService.extractTraceback 事件流: 返回, 结果: " + result);
+        return result;
     }
 
     /**
      * 获取运行记录详情
      */
     public SandboxRun getRun(Integer runId) {
+        log.info("SandboxService.getRun 事件流: 进入, runId=" + runId);
+        SandboxRun result; // 事件流日志临时变量
         SandboxRun run = runMapper.findByRunId(runId);
         if (run == null) {
             throw new BusinessException(404, "运行记录不存在");
         }
-        return run;
+        result = run;
+        log.info("SandboxService.getRun 事件流: 返回, 结果: " + result);
+        return result;
     }
 
     /**
      * 按会话查询运行记录
      */
     public List<SandboxRun> getSessionRuns(String sessionId) {
-        return runMapper.findBySessionId(sessionId);
+        log.info("SandboxService.getSessionRuns 事件流: 进入, sessionId=" + sessionId);
+        List<SandboxRun> result; // 事件流日志临时变量
+        result = runMapper.findBySessionId(sessionId);
+        log.info("SandboxService.getSessionRuns 事件流: 返回, 结果: " + result);
+        return result;
     }
 
     /**
      * 按用户查询运行记录
      */
     public List<SandboxRun> getUserRuns(Integer userId) {
-        return runMapper.findByUserId(userId);
+        log.info("SandboxService.getUserRuns 事件流: 进入, userId=" + userId);
+        List<SandboxRun> result; // 事件流日志临时变量
+        result = runMapper.findByUserId(userId);
+        log.info("SandboxService.getUserRuns 事件流: 返回, 结果: " + result);
+        return result;
     }
 
     /**
      * 语法单元讲解：读取 lecture_card / micro_tasks / test_cases
      */
     public Map<String, Object> getUnitLecture(Integer unitId) {
+        log.info("SandboxService.getUnitLecture 事件流: 进入, unitId=" + unitId);
+        Map<String, Object> __logResult; // 事件流日志临时变量
         SyntaxUnit unit = unitMapper.findByUnitId(unitId);
         if (unit == null) {
             throw new BusinessException(404, "语法单元不存在");
@@ -166,7 +194,9 @@ public class SandboxService {
         result.put("microTasks", unit.getMicroTasks());
         result.put("testCases", unit.getTestCases());
         result.put("orderIndex", unit.getOrderIndex());
-        return result;
+        __logResult = result;
+        log.info("SandboxService.getUnitLecture 事件流: 返回, 结果: " + __logResult);
+        return __logResult;
     }
 
     /**
@@ -174,6 +204,8 @@ public class SandboxService {
      * testCases 格式: [{"input": "...", "expected": "..."}]
      */
     public Map<String, Object> verifyMicroTask(Integer unitId, String code) {
+        log.info("SandboxService.verifyMicroTask 事件流: 进入, unitId=" + unitId + ", code=[已脱敏]");
+        Map<String, Object> __logResult; // 事件流日志临时变量
         SyntaxUnit unit = unitMapper.findByUnitId(unitId);
         if (unit == null) {
             throw new BusinessException(404, "语法单元不存在");
@@ -227,6 +259,7 @@ public class SandboxService {
                     result.put("actual", actual);
                 }
             } catch (Exception e) {
+                log.error("SandboxService.verifyMicroTask 执行出错: " + e.getMessage(), e);
                 result.put("passed", false);
                 result.put("actual", "异常: " + e.getMessage());
             }
@@ -242,16 +275,22 @@ public class SandboxService {
         summary.put("failed", cases.size() - passed);
         summary.put("allPassed", passed == cases.size());
         summary.put("results", results);
-        return summary;
+        __logResult = summary;
+        log.info("SandboxService.verifyMicroTask 事件流: 返回, 结果: " + __logResult);
+        return __logResult;
     }
 
     /**
      * 解析测试用例 JSON（简单解析，不引入额外依赖）
      */
     private List<Map<String, Object>> parseTestCases(String testCasesJson) {
+        log.info("SandboxService.parseTestCases 事件流: 进入, testCasesJson=" + testCasesJson);
+        List<Map<String, Object>> result; // 事件流日志临时变量
         List<Map<String, Object>> cases = new ArrayList<>();
         if (testCasesJson == null || testCasesJson.isBlank()) {
-            return cases;
+            result = cases;
+            log.info("SandboxService.parseTestCases 事件流: 返回, 结果: " + result);
+            return result;
         }
 
         // 简单解析 [{"input":"...","expected":"..."}, ...]
@@ -278,9 +317,12 @@ public class SandboxService {
                 }
             }
         } catch (Exception e) {
+            log.error("SandboxService.parseTestCases 执行出错: " + e.getMessage(), e);
             // 解析失败返回空列表
         }
 
-        return cases;
+        result = cases;
+        log.info("SandboxService.parseTestCases 事件流: 返回, 结果: " + result);
+        return result;
     }
 }

@@ -1,5 +1,6 @@
 package com.python_language_education_agent.service;
 
+import lombok.extern.slf4j.Slf4j;
 import com.python_language_education_agent.common.BusinessException;
 import com.python_language_education_agent.entity.AgentRole;
 import com.python_language_education_agent.entity.Eventlog;
@@ -18,6 +19,7 @@ import java.util.Map;
  * 外环干预侧: EVENT_STREAM → RISK_SCORE → INSIGHT → INTERVENTION_PLAN
  */
 @Service
+@Slf4j
 public class EventService {
 
     private final EventlogMapper mapper;
@@ -38,6 +40,8 @@ public class EventService {
      * @return 事件 ID
      */
     public Integer record(String sessionId, Integer userId, String eventType, AgentRole agentRole, String payload, String description) {
+        log.info("EventService.record 事件流: 进入, sessionId=" + sessionId + ", userId=" + userId + ", eventType=" + eventType + ", agentRole=" + agentRole + ", payload=" + payload + ", description=" + description);
+        Integer result; // 事件流日志临时变量
         if (sessionId == null || sessionId.isBlank()) {
             throw new BusinessException("会话号不能为空");
         }
@@ -52,6 +56,7 @@ public class EventService {
         try {
             parsed = EventType.valueOf(eventType);
         } catch (IllegalArgumentException e) {
+            log.error("EventService.record 执行出错: " + e.getMessage(), e);
             throw new BusinessException("未知事件类型: " + eventType);
         }
 
@@ -65,56 +70,80 @@ public class EventService {
         event.setEventTime(LocalDateTime.now());
         event.setTimestamp((int) (System.currentTimeMillis() / 1000));
 
-        return mapper.insert(event);
+        result = mapper.insert(event);
+        log.info("EventService.record 事件流: 返回, 结果: " + result);
+        return result;
     }
 
     /**
      * 记录事件（无角色标识）
      */
     public Integer record(String sessionId, Integer userId, String eventType, String payload, String description) {
-        return record(sessionId, userId, eventType, null, payload, description);
+        log.info("EventService.record 事件流: 进入, sessionId=" + sessionId + ", userId=" + userId + ", eventType=" + eventType + ", payload=" + payload + ", description=" + description);
+        Integer result; // 事件流日志临时变量
+        result = record(sessionId, userId, eventType, null, payload, description);
+        log.info("EventService.record 事件流: 返回, 结果: " + result);
+        return result;
     }
 
     /**
      * 获取事件详情
      */
     public Eventlog getEvent(Integer eventId) {
+        log.info("EventService.getEvent 事件流: 进入, eventId=" + eventId);
+        Eventlog result; // 事件流日志临时变量
         Eventlog event = mapper.findByEventId(eventId);
         if (event == null) {
             throw new BusinessException(404, "事件不存在");
         }
-        return event;
+        result = event;
+        log.info("EventService.getEvent 事件流: 返回, 结果: " + result);
+        return result;
     }
 
     /**
      * 事件回放：按会话号回放完整学习过程（时间正序）
      */
     public List<Eventlog> replay(String sessionId) {
+        log.info("EventService.replay 事件流: 进入, sessionId=" + sessionId);
+        List<Eventlog> result; // 事件流日志临时变量
         List<Eventlog> events = mapper.findBySessionId(sessionId);
         if (events.isEmpty()) {
             throw new BusinessException(404, "该会话暂无事件记录");
         }
-        return events;
+        result = events;
+        log.info("EventService.replay 事件流: 返回, 结果: " + result);
+        return result;
     }
 
     /**
      * 按用户查询事件
      */
     public List<Eventlog> getUserEvents(Integer userId) {
-        return mapper.findByUserId(userId);
+        log.info("EventService.getUserEvents 事件流: 进入, userId=" + userId);
+        List<Eventlog> result; // 事件流日志临时变量
+        result = mapper.findByUserId(userId);
+        log.info("EventService.getUserEvents 事件流: 返回, 结果: " + result);
+        return result;
     }
 
     /**
      * 按事件类型查询
      */
     public List<Eventlog> getEventsByType(String eventType) {
-        return mapper.findByEventType(eventType);
+        log.info("EventService.getEventsByType 事件流: 进入, eventType=" + eventType);
+        List<Eventlog> result; // 事件流日志临时变量
+        result = mapper.findByEventType(eventType);
+        log.info("EventService.getEventsByType 事件流: 返回, 结果: " + result);
+        return result;
     }
 
     /**
      * 看板统计：按会话聚合各事件类型数量
      */
     public Map<String, Object> sessionStats(String sessionId) {
+        log.info("EventService.sessionStats 事件流: 进入, sessionId=" + sessionId);
+        Map<String, Object> result; // 事件流日志临时变量
         Map<String, Object> stats = new LinkedHashMap<>();
         stats.put("sessionId", sessionId);
 
@@ -129,23 +158,33 @@ public class EventService {
 
         // 事件总数
         stats.put("total", mapper.findBySessionId(sessionId).size());
-        return stats;
+        result = stats;
+        log.info("EventService.sessionStats 事件流: 返回, 结果: " + result);
+        return result;
     }
 
     /**
      * 用户事件统计
      */
     public Map<String, Object> userStats(Integer userId) {
+        log.info("EventService.userStats 事件流: 进入, userId=" + userId);
+        Map<String, Object> result; // 事件流日志临时变量
         Map<String, Object> stats = new LinkedHashMap<>();
         stats.put("userId", userId);
         stats.put("totalEvents", mapper.countByUserId(userId));
-        return stats;
+        result = stats;
+        log.info("EventService.userStats 事件流: 返回, 结果: " + result);
+        return result;
     }
 
     /**
      * 最近事件（会话内）
      */
     public List<Eventlog> getRecentEvents(String sessionId, int limit) {
-        return mapper.findRecentBySessionId(sessionId, limit);
+        log.info("EventService.getRecentEvents 事件流: 进入, sessionId=" + sessionId + ", limit=" + limit);
+        List<Eventlog> result; // 事件流日志临时变量
+        result = mapper.findRecentBySessionId(sessionId, limit);
+        log.info("EventService.getRecentEvents 事件流: 返回, 结果: " + result);
+        return result;
     }
 }
