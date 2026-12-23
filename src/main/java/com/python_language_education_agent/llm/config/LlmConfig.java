@@ -1,5 +1,7 @@
 package com.python_language_education_agent.llm.config;
 
+import com.python_language_education_agent.common.config.AppConfig;
+import com.python_language_education_agent.common.config.AppConfigLoader;
 import dev.langchain4j.model.chat.ChatModel;
 import dev.langchain4j.model.openai.OpenAiChatModel;
 import org.slf4j.Logger;
@@ -11,7 +13,7 @@ import java.time.Duration;
 
 /**
  * LLM 配置类
- * 从 AiConfigLoader (config/ai-config.json) 读取配置, 构建 ChatModel
+ * 从 AppConfigLoader (config/app-config.json) 读取 AI 配置, 构建 ChatModel
  * 不再依赖 application.yml
  */
 @Configuration
@@ -19,17 +21,17 @@ public class LlmConfig {
 
     private static final Logger log = LoggerFactory.getLogger(LlmConfig.class);
 
-    private final AiConfigLoader aiConfigLoader;
+    private final AppConfigLoader appConfigLoader;
 
-    public LlmConfig(AiConfigLoader aiConfigLoader) {
-        this.aiConfigLoader = aiConfigLoader;
+    public LlmConfig(AppConfigLoader appConfigLoader) {
+        this.appConfigLoader = appConfigLoader;
     }
 
     @Bean
     public ChatModel chatModel() {
         log.info("LlmConfig.chatModel 事件流: 进入");
         ChatModel result; // 事件流日志临时变量
-        AiConfig cfg = aiConfigLoader.getConfig();
+        AppConfig cfg = appConfigLoader.getConfig();
         if (cfg == null || cfg.getApiKey() == null || cfg.getApiKey().isBlank()) {
             log.warn("AI 配置缺失或未设置 apiKey, ChatModel 不可用");
             result = null;

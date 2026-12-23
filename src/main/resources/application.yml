@@ -1,7 +1,6 @@
 spring:
-  # 数据库与 Redis 连接配置已移至 config/db-config.json（加密存放，服务只读加密副本）
-  # 存放方式与 AI 配置 config/ai-config.json 一致；示例见 config/db-config.example.json
-  # 如需兼容旧部署，可在此保留 spring.datasource / spring.data.redis 作为回退
+  # AI / 数据库 / Redis 配置已统一移至 config/app-config.json（加密存放，服务只读加密副本）
+  # 示例见 config/app-config.example.json；如需兼容旧部署，可在此保留 spring.datasource / spring.data.redis 作为回退
 
 # 缓存配置
 cache:

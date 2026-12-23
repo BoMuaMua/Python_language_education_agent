@@ -32,13 +32,8 @@ build/
 ### VS Code ###
 .vscode/
 
-# AI 配置文件 (密钥不进仓库)
-config/ai-config.json
-config/ai-config.enc.json
-
-# 数据库/Redis 配置文件 (密钥不进仓库)
-config/db-config.json
-config/db-config.enc.json
+# 应用统一配置明文原件 (AI/数据库/Redis 密钥不进仓库; 加密副本随 jar 发布)
+config/app-config.json
 
 
 # Node
