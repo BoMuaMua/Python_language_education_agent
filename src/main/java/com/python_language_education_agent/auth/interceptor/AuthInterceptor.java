@@ -53,6 +53,15 @@ public class AuthInterceptor implements HandlerInterceptor {
 
         HandlerMethod handlerMethod = (HandlerMethod) handler;
 
+        // 课程列表公开接口:仅 GET /api/courses(精确匹配)无需登录,其余 /api/courses/** 仍需认证
+        String method = request.getMethod();
+        String uri = request.getRequestURI();
+        if ("GET".equalsIgnoreCase(method) && "/api/courses".equals(uri)) {
+            result = true;
+            log.info("AuthInterceptor.preHandle 事件流: 课程列表公开GET放行, uri=" + uri + ", 结果: " + result);
+            return result;
+        }
+
         // 如果认证未启用，注入默认用户并放行
         if (!authEnabled) {
             // 注入默认用户，使控制器能正常获取userId
