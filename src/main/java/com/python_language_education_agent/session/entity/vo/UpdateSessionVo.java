@@ -14,9 +14,6 @@ public class UpdateSessionVo {
     /** 课程ID，可选 */
     private Integer courseId;
 
-    /** 章节ID，可选 */
-    private Integer chapId;
-
     /** 当前披露等级，可选 */
     private Integer currentLevel;
 }

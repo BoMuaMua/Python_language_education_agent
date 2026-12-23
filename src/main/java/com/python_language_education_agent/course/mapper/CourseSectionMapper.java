@@ -68,23 +68,6 @@ public class CourseSectionMapper {
         return result;
     }
 
-    public List<CourseSection> findByCourseId(Integer courseId) {
-        log.info("CourseSectionMapper.findByCourseId 事件流: 进入, courseId=" + courseId);
-        List<CourseSection> result; // 事件流日志临时变量
-        RecordList<CourseSection, Integer> records = model.newQuery()
-                .where("course_id", courseId)
-                .orderBy("order", OrderBy.ASC)
-                .get();
-        if (records == null || records.isEmpty()) {
-            result = Collections.emptyList();
-            log.info("CourseSectionMapper.findByCourseId 事件流: 返回, 结果: " + result);
-            return result;
-        }
-        result = records.toObjectList();
-        log.info("CourseSectionMapper.findByCourseId 事件流: 返回, 结果: " + result);
-        return result;
-    }
-
     public List<CourseList> findAll() {
         log.info("CourseSectionMapper.findAll 事件流: 进入");
         List<CourseList> result; // 事件流日志临时变量

@@ -13,7 +13,4 @@ import lombok.AllArgsConstructor;
 public class CreateSessionVo {
     /** 课程ID，可选 */
     private Integer courseId;
-
-    /** 章节ID，可选 */
-    private Integer chapId;
 }

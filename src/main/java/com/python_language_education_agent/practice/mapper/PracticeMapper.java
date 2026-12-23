@@ -100,26 +100,6 @@ public class PracticeMapper {
     }
 
     /**
-     * 按章节查询
-     */
-    public List<Practice> findByChapId(Integer chapId) {
-        log.info("PracticeMapper.findByChapId 事件流: 进入, chapId=" + chapId);
-        List<Practice> result; // 事件流日志临时变量
-        RecordList<Practice, Integer> records = model.newQuery()
-                .where("chap_id", chapId)
-                .orderBy("practice_id", OrderBy.DESC)
-                .get();
-        if (records == null || records.isEmpty()) {
-            result = Collections.emptyList();
-            log.info("PracticeMapper.findByChapId 事件流: 返回, 结果: " + result);
-            return result;
-        }
-        result = records.toObjectList();
-        log.info("PracticeMapper.findByChapId 事件流: 返回, 结果: " + result);
-        return result;
-    }
-
-    /**
      * 全部练习
      */
     public List<Practice> findAll() {

@@ -39,4 +39,15 @@ public interface LlmService {
      */
     @SystemMessage("你是Python教学专家。请为以下语法单元生成讲解卡内容, 包含: 概念说明、代码示例、常见错误、练习题:\n语法单元: {{unitName}}")
     String generateLectureCard(@V("unitName") String unitName);
+
+    /**
+     * 渐进式引导提示 (外环-学生答疑: 不直接给出正确答案, 只渐进式引导)
+     * @param questionContent 题目内容
+     * @param questionOptions 题目选项(可空)
+     * @param tipLevel 引导等级(1-4), 等级越高引导越直接
+     * @return 引导提示文本
+     */
+    String generateGuideTip(@V("questionContent") String questionContent,
+                            @V("questionOptions") String questionOptions,
+                            @V("tipLevel") Integer tipLevel);
 }

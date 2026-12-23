@@ -28,7 +28,4 @@ public class RegisterVo {
 
     /** 邮箱 */
     private String email;
-
-    /** 角色 */
-    private Integer role;
 }

@@ -1,11 +1,12 @@
 package com.python_language_education_agent.course.controller;
 
 import com.python_language_education_agent.course.entity.vo.CourseList;
+import com.python_language_education_agent.course.entity.vo.CourseCreateVo;
+import com.python_language_education_agent.course.entity.vo.CourseUpdateVo;
 import lombok.extern.slf4j.Slf4j;
 import com.python_language_education_agent.auth.annotation.RequireRole;
 import com.python_language_education_agent.common.Result;
 import com.python_language_education_agent.course.entity.CourseSection;
-import com.python_language_education_agent.course.entity.PythonChap;
 import com.python_language_education_agent.course.service.CourseService;
 import org.springframework.web.bind.annotation.*;
 
@@ -35,9 +36,16 @@ public class CourseController {
      */
     @PostMapping
     @RequireRole({2, 3})
-    public Result<Map<String, Object>> createCourse(@RequestBody CourseSection section) {
-        log.info("CourseController.createCourse 事件流: 进入, section=" + section);
+    public Result<Map<String, Object>> createCourse(@RequestBody CourseCreateVo vo) {
+        log.info("CourseController.createCourse 事件流: 进入, vo=" + vo);
         Result<Map<String, Object>> result; // 事件流日志临时变量
+        // VO 转实体，避免实体直收
+        CourseSection section = new CourseSection();
+        section.setCourseId(vo.getCourseId());
+        section.setSectionName(vo.getSectionName());
+        section.setOrder(vo.getOrder());
+        section.setDescription(vo.getDescription());
+        section.setContent(vo.getContent());
         Integer sectionId = courseService.createCourse(section);
         Map<String, Object> data = new LinkedHashMap<>();
         data.put("sectionId", sectionId);
@@ -75,10 +83,17 @@ public class CourseController {
      */
     @PutMapping("/{sectionId}")
     @RequireRole({2, 3})
-    public Result<Void> updateCourse(@PathVariable Integer sectionId, @RequestBody CourseSection section) {
-        log.info("CourseController.updateCourse 事件流: 进入, sectionId=" + sectionId + ", section=" + section);
+    public Result<Void> updateCourse(@PathVariable Integer sectionId, @RequestBody CourseUpdateVo vo) {
+        log.info("CourseController.updateCourse 事件流: 进入, sectionId=" + sectionId + ", vo=" + vo);
         Result<Void> result; // 事件流日志临时变量
+        // VO 转实体，避免实体直收
+        CourseSection section = new CourseSection();
         section.setSectionId(sectionId);
+        section.setCourseId(vo.getCourseId());
+        section.setSectionName(vo.getSectionName());
+        section.setOrder(vo.getOrder());
+        section.setDescription(vo.getDescription());
+        section.setContent(vo.getContent());
         courseService.updateCourse(section);
         result = Result.success(null);
         log.info("CourseController.updateCourse 事件流: 返回, 结果: " + result);
@@ -96,148 +111,6 @@ public class CourseController {
         courseService.deleteCourse(sectionId);
         result = Result.success(null);
         log.info("CourseController.deleteCourse 事件流: 返回, 结果: " + result);
-        return result;
-    }
-
-    // ==================== 课程章节 ====================
-
-    /**
-     * POST /api/courses/sections — 创建章节（教师/超管）
-     */
-    @PostMapping("/sections")
-    @RequireRole({2, 3})
-    public Result<Map<String, Object>> createSection(@RequestBody CourseSection section) {
-        log.info("CourseController.createSection 事件流: 进入, section=" + section);
-        Result<Map<String, Object>> result; // 事件流日志临时变量
-        Integer sectionId = courseService.createSection(section);
-        Map<String, Object> data = new LinkedHashMap<>();
-        data.put("sectionId", sectionId);
-        result = Result.success(data);
-        log.info("CourseController.createSection 事件流: 返回, 结果: " + result);
-        return result;
-    }
-
-    /**
-     * GET /api/courses/sections — 章节列表（按课程筛选）
-     */
-    @GetMapping("/sections")
-    public Result<List<CourseSection>> listSections(@RequestParam Integer courseId) {
-        log.info("CourseController.listSections 事件流: 进入, courseId=" + courseId);
-        Result<List<CourseSection>> result; // 事件流日志临时变量
-        result = Result.success(courseService.listSections(courseId));
-        log.info("CourseController.listSections 事件流: 返回, 结果: " + result);
-        return result;
-    }
-
-    /**
-     * GET /api/courses/sections/{sectionId} — 章节详情
-     */
-    @GetMapping("/sections/{sectionId}")
-    public Result<CourseSection> getSection(@PathVariable Integer sectionId) {
-        log.info("CourseController.getSection 事件流: 进入, sectionId=" + sectionId);
-        Result<CourseSection> result; // 事件流日志临时变量
-        result = Result.success(courseService.getSection(sectionId));
-        log.info("CourseController.getSection 事件流: 返回, 结果: " + result);
-        return result;
-    }
-
-    /**
-     * PUT /api/courses/sections/{sectionId} — 更新章节（教师/超管）
-     */
-    @PutMapping("/sections/{sectionId}")
-    @RequireRole({2, 3})
-    public Result<Void> updateSection(@PathVariable Integer sectionId, @RequestBody CourseSection section) {
-        log.info("CourseController.updateSection 事件流: 进入, sectionId=" + sectionId + ", section=" + section);
-        Result<Void> result; // 事件流日志临时变量
-        section.setSectionId(sectionId);
-        courseService.updateSection(section);
-        result = Result.success(null);
-        log.info("CourseController.updateSection 事件流: 返回, 结果: " + result);
-        return result;
-    }
-
-    /**
-     * DELETE /api/courses/sections/{sectionId} — 删除章节（教师/超管）
-     */
-    @DeleteMapping("/sections/{sectionId}")
-    @RequireRole({2, 3})
-    public Result<Void> deleteSection(@PathVariable Integer sectionId) {
-        log.info("CourseController.deleteSection 事件流: 进入, sectionId=" + sectionId);
-        Result<Void> result; // 事件流日志临时变量
-        courseService.deleteSection(sectionId);
-        result = Result.success(null);
-        log.info("CourseController.deleteSection 事件流: 返回, 结果: " + result);
-        return result;
-    }
-
-    // ==================== 语法章节 ====================
-
-    /**
-     * POST /api/courses/chaps — 创建语法章节（教师/超管）
-     */
-    @PostMapping("/chaps")
-    @RequireRole({2, 3})
-    public Result<Map<String, Object>> createChap(@RequestBody PythonChap chap) {
-        log.info("CourseController.createChap 事件流: 进入, chap=" + chap);
-        Result<Map<String, Object>> result; // 事件流日志临时变量
-        Integer chapId = courseService.createChap(chap);
-        Map<String, Object> data = new LinkedHashMap<>();
-        data.put("chapId", chapId);
-        result = Result.success(data);
-        log.info("CourseController.createChap 事件流: 返回, 结果: " + result);
-        return result;
-    }
-
-    /**
-     * GET /api/courses/chaps — 语法章节列表
-     */
-    @GetMapping("/chaps")
-    public Result<List<PythonChap>> listChaps() {
-        log.info("CourseController.listChaps 事件流: 进入");
-        Result<List<PythonChap>> result; // 事件流日志临时变量
-        result = Result.success(courseService.listChaps());
-        log.info("CourseController.listChaps 事件流: 返回, 结果: " + result);
-        return result;
-    }
-
-    /**
-     * GET /api/courses/chaps/{chapId} — 语法章节详情
-     */
-    @GetMapping("/chaps/{chapId}")
-    public Result<PythonChap> getChap(@PathVariable Integer chapId) {
-        log.info("CourseController.getChap 事件流: 进入, chapId=" + chapId);
-        Result<PythonChap> result; // 事件流日志临时变量
-        result = Result.success(courseService.getChap(chapId));
-        log.info("CourseController.getChap 事件流: 返回, 结果: " + result);
-        return result;
-    }
-
-    /**
-     * PUT /api/courses/chaps/{chapId} — 更新语法章节（教师/超管）
-     */
-    @PutMapping("/chaps/{chapId}")
-    @RequireRole({2, 3})
-    public Result<Void> updateChap(@PathVariable Integer chapId, @RequestBody PythonChap chap) {
-        log.info("CourseController.updateChap 事件流: 进入, chapId=" + chapId + ", chap=" + chap);
-        Result<Void> result; // 事件流日志临时变量
-        chap.setChapId(chapId);
-        courseService.updateChap(chap);
-        result = Result.success(null);
-        log.info("CourseController.updateChap 事件流: 返回, 结果: " + result);
-        return result;
-    }
-
-    /**
-     * DELETE /api/courses/chaps/{chapId} — 删除语法章节（教师/超管）
-     */
-    @DeleteMapping("/chaps/{chapId}")
-    @RequireRole({2, 3})
-    public Result<Void> deleteChap(@PathVariable Integer chapId) {
-        log.info("CourseController.deleteChap 事件流: 进入, chapId=" + chapId);
-        Result<Void> result; // 事件流日志临时变量
-        courseService.deleteChap(chapId);
-        result = Result.success(null);
-        log.info("CourseController.deleteChap 事件流: 返回, 结果: " + result);
         return result;
     }
 

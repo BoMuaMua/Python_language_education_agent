@@ -32,15 +32,5 @@ public class QuestionBank {
 
     private Integer sectionId;
 
-    private String tip1;
-
-    private String tip2;
-
-    private String tip3;
-
-    private String tip4;
-
     private Integer suggestionScore;
-
-    private Integer chapId;
 }

@@ -1,27 +1,25 @@
 spring:
-  # AI / 数据库 / Redis 配置已统一移至 config/app-config.json（加密存放，服务只读加密副本）
-  # 示例见 config/app-config.example.json；如需兼容旧部署，可在此保留 spring.datasource / spring.data.redis 作为回退
+  # AI / 閺佺増宓佹惔?/ Redis 闁板秶鐤嗗鑼埠娑撯偓缁夋槒鍤?config/app-config.json閿涘牆濮炵€靛棗鐡ㄩ弨鎾呯礉閺堝秴濮熼崣顏囶嚢閸旂姴鐦戦崜顖涙拱閿?  # 缁€杞扮伐鐟?config/app-config.example.json閿涙稑顩ч棁鈧崗鐓庮啇閺冄囧劥缂冭绱濋崣顖氭躬濮濄倓绻氶悾?spring.datasource / spring.data.redis 娴ｆ粈璐熼崶鐐衡偓鈧?
 
-# 缓存配置
+# 缂傛挸鐡ㄩ柊宥囩枂
 cache:
-  expire-seconds: 1800  # 缓存默认过期时间（秒）
-
-# 鉴权配置
+  expire-seconds: 1800  # 缂傛挸鐡ㄦ妯款吇鏉╁洦婀￠弮鍫曟？閿涘牏顫楅敍?
+# 闁村瓨娼堥柊宥囩枂
 auth:
   enabled: false
-# JWT 配置
+# JWT 闁板秶鐤?
 jwt:
   secret: ${JWT_SECRET:your-256-bit-secret-key-change-in-production-must-be-at-least-32-chars}
-  expiration: 86400000  # 24 小时（毫秒）
+  expiration: 86400000  # 24 鐏忓繑妞傞敍鍫燁嚑缁夋帪绱?
   header: Authorization
   prefix: "Bearer "
 
-# 角色权限配置
+# 鐟欐帟澹婇弶鍐闁板秶鐤?
 role:
   permission:
-    enabled: false  # 是否启用角色权限校验
+    enabled: false  # 閺勵垰鎯侀崥顖滄暏鐟欐帟澹婇弶鍐閺嶏繝鐛?
 
-# 接口文档
+# 閹恒儱褰涢弬鍥ㄣ€?
 springdoc:
   api-docs:
     path: /v3/api-docs

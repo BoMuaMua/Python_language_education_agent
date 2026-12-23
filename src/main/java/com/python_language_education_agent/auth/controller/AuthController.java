@@ -42,7 +42,8 @@ public class AuthController {
     public Result<Map<String, Object>> register(@RequestBody RegisterVo vo) {
         log.info("AuthController.register 事件流: 进入, vo=" + vo);
         Result<Map<String, Object>> result; // 事件流日志临时变量
-        User user = authService.register(vo.getPhone(), vo.getPassword(), vo.getName(), vo.getAge(), vo.getGender(), vo.getEmail(), vo.getRole());
+        // 注册用户固定为学生角色(role=1),不接受外部传入角色
+        User user = authService.register(vo.getPhone(), vo.getPassword(), vo.getName(), vo.getAge(), vo.getGender(), vo.getEmail(), 1);
 
         Map<String, Object> data = new HashMap<>();
         data.put("userId", user.getUserId());

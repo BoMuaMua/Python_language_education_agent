@@ -11,9 +11,6 @@ import lombok.AllArgsConstructor;
 @NoArgsConstructor
 @AllArgsConstructor
 public class RecordEventVo {
-    /** 学习会话ID */
-    private String sessionId;
-
     /** 事件类型 */
     private String eventType;
 

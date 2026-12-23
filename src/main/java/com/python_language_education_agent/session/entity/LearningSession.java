@@ -15,13 +15,11 @@ import java.time.LocalDateTime;
 public class LearningSession {
 
     @Primary
-    private String sessionId;        // 会话号(UUID, 与Eventlog.sessionId一致)
+    private Integer sessionId;       // 会话ID(自增主键, 与Eventlog.sessionId一致)
 
     private Integer userId;          // 学生用户ID
 
     private Integer courseId;        // 所属课程ID(可空)
-
-    private Integer chapId;          // 当前章节ID(可空)
 
     private Integer currentLevel;    // 当前上下文披露等级(1-4)
 

@@ -6,6 +6,9 @@ import com.python_language_education_agent.auth.context.UserContext;
 import com.python_language_education_agent.common.BusinessException;
 import com.python_language_education_agent.common.Result;
 import com.python_language_education_agent.question.entity.QuestionBank;
+import com.python_language_education_agent.question.entity.vo.GuideTipVo;
+import com.python_language_education_agent.question.entity.vo.QuestionCreateVo;
+import com.python_language_education_agent.question.entity.vo.QuestionUpdateVo;
 import com.python_language_education_agent.question.service.QuestionBankService;
 import org.springframework.web.bind.annotation.*;
 
@@ -32,9 +35,11 @@ public class QuestionBankController {
      */
     @PostMapping
     @RequireRole({2, 3})
-    public Result<Map<String, Object>> createQuestion(@RequestBody QuestionBank question) {
-        log.info("QuestionBankController.createQuestion 事件流: 进入, question=" + question);
+    public Result<Map<String, Object>> createQuestion(@RequestBody QuestionCreateVo vo) {
+        log.info("QuestionBankController.createQuestion 事件流: 进入, vo=" + vo);
         Result<Map<String, Object>> result; // 事件流日志临时变量
+        // VO 转实体，避免实体直收
+        QuestionBank question = toEntity(vo);
         Integer questionId = questionService.createQuestion(question);
         Map<String, Object> data = new LinkedHashMap<>();
         data.put("questionId", questionId);
@@ -44,16 +49,15 @@ public class QuestionBankController {
     }
 
     /**
-     * GET /api/questions — 题目列表（可按节/难度/章节筛选）
+     * GET /api/questions — 题目列表（可按节/难度筛选）
      */
     @GetMapping
     public Result<List<QuestionBank>> listQuestions(
             @RequestParam(required = false) Integer sectionId,
-            @RequestParam(required = false) Integer difficulty,
-            @RequestParam(required = false) Integer chapId) {
-                log.info("QuestionBankController.listQuestions 事件流: 进入, sectionId=" + sectionId + ", difficulty=" + difficulty + ", chapId=" + chapId);
+            @RequestParam(required = false) Integer difficulty) {
+                log.info("QuestionBankController.listQuestions 事件流: 进入, sectionId=" + sectionId + ", difficulty=" + difficulty);
                 Result<List<QuestionBank>> result; // 事件流日志临时变量
-        result = Result.success(questionService.listQuestions(sectionId, difficulty, chapId));
+        result = Result.success(questionService.listQuestions(sectionId, difficulty));
         log.info("QuestionBankController.listQuestions 事件流: 返回, 结果: " + result);
         return result;
     }
@@ -75,9 +79,10 @@ public class QuestionBankController {
      */
     @PutMapping("/{questionId}")
     @RequireRole({2, 3})
-    public Result<Void> updateQuestion(@PathVariable Integer questionId, @RequestBody QuestionBank question) {
-        log.info("QuestionBankController.updateQuestion 事件流: 进入, questionId=" + questionId + ", question=" + question);
+    public Result<Void> updateQuestion(@PathVariable Integer questionId, @RequestBody QuestionUpdateVo vo) {
+        log.info("QuestionBankController.updateQuestion 事件流: 进入, questionId=" + questionId + ", vo=" + vo);
         Result<Void> result; // 事件流日志临时变量
+        QuestionBank question = toEntity(vo);
         question.setQuestionId(questionId);
         questionService.updateQuestion(question);
         result = Result.success(null);
@@ -100,14 +105,15 @@ public class QuestionBankController {
     }
 
     /**
-     * GET /api/questions/{questionId}/tips — 分级提示披露
+     * POST /api/questions/{questionId}/guide-tip — 大模型渐进式引导提示
+     * 把题目和引导等级喂给大模型, 生成不含正确答案的渐进式引导提示
      */
-    @GetMapping("/{questionId}/tips")
-    public Result<Map<String, Object>> getTips(@PathVariable Integer questionId, @RequestParam Integer tipLevel) {
-        log.info("QuestionBankController.getTips 事件流: 进入, questionId=" + questionId + ", tipLevel=" + tipLevel);
+    @PostMapping("/{questionId}/guide-tip")
+    public Result<Map<String, Object>> getGuideTip(@PathVariable Integer questionId, @RequestBody GuideTipVo vo) {
+        log.info("QuestionBankController.getGuideTip 事件流: 进入, questionId=" + questionId + ", vo=" + vo);
         Result<Map<String, Object>> result; // 事件流日志临时变量
-        result = Result.success(questionService.getTips(questionId, tipLevel));
-        log.info("QuestionBankController.getTips 事件流: 返回, 结果: " + result);
+        result = Result.success(questionService.generateGuideTip(questionId, vo.getTipLevel()));
+        log.info("QuestionBankController.getGuideTip 事件流: 返回, 结果: " + result);
         return result;
     }
 
@@ -123,6 +129,40 @@ public class QuestionBankController {
         result = Result.success(data);
         log.info("QuestionBankController.countQuestions 事件流: 返回, 结果: " + result);
         return result;
+    }
+
+    /**
+     * 创建VO转题目实体
+     */
+    private QuestionBank toEntity(QuestionCreateVo vo) {
+        QuestionBank question = new QuestionBank();
+        question.setQuestionType(vo.getQuestionType());
+        question.setQuestionContent(vo.getQuestionContent());
+        question.setQuestionOptions(vo.getQuestionOptions());
+        question.setQuestionAnswer(vo.getQuestionAnswer());
+        question.setQuestionAnswerJson(vo.getQuestionAnswerJson());
+        question.setQuestionAnalysis(vo.getQuestionAnalysis());
+        question.setDifficulty(vo.getDifficulty());
+        question.setSectionId(vo.getSectionId());
+        question.setSuggestionScore(vo.getSuggestionScore());
+        return question;
+    }
+
+    /**
+     * 更新VO转题目实体
+     */
+    private QuestionBank toEntity(QuestionUpdateVo vo) {
+        QuestionBank question = new QuestionBank();
+        question.setQuestionType(vo.getQuestionType());
+        question.setQuestionContent(vo.getQuestionContent());
+        question.setQuestionOptions(vo.getQuestionOptions());
+        question.setQuestionAnswer(vo.getQuestionAnswer());
+        question.setQuestionAnswerJson(vo.getQuestionAnswerJson());
+        question.setQuestionAnalysis(vo.getQuestionAnalysis());
+        question.setDifficulty(vo.getDifficulty());
+        question.setSectionId(vo.getSectionId());
+        question.setSuggestionScore(vo.getSuggestionScore());
+        return question;
     }
 
     private Integer getCurrentUserId() {

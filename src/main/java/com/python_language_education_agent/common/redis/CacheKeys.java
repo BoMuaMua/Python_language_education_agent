@@ -32,26 +32,14 @@ public final class CacheKeys {
 
     // ==================== 课程模块 ====================
 
-    /** 课程列表（全部章节） */
+    /** 课程列表 */
     public static final String COURSE_LIST = "course:list";
-    /** 章节（chap）列表 */
-    public static final String CHAP_LIST = "course:chapList";
     /** 课程树 */
     public static final String COURSE_TREE = "course:tree";
 
-    /** 课程（章节记录）详情 */
+    /** 课程详情 */
     public static String courseDetail(Integer sectionId) {
         return "course:detail:" + sectionId;
-    }
-
-    /** 某课程下的章节列表 */
-    public static String courseSections(Integer courseId) {
-        return "course:section:" + courseId;
-    }
-
-    /** 章节（chap）详情 */
-    public static String chapDetail(Integer chapId) {
-        return "course:chap:" + chapId;
     }
 
     // ==================== 题库模块 ====================
@@ -71,20 +59,15 @@ public final class CacheKeys {
         return "question:list:d:" + difficulty;
     }
 
-    /** 题目列表：按 chap */
-    public static String questionListByChap(Integer chapId) {
-        return "question:list:c:" + chapId;
-    }
-
     /** 题目列表：全部 */
     public static final String QUESTION_LIST_ALL = "question:list:all";
 
     /** 题目总数 */
     public static final String QUESTION_COUNT = "question:count";
 
-    /** 题目提示 */
-    public static String questionTips(Integer questionId, Integer tipLevel) {
-        return "question:tips:" + questionId + ":" + tipLevel;
+    /** 题目大模型引导提示 */
+    public static String questionGuideTip(Integer questionId, Integer tipLevel) {
+        return "question:guide:" + questionId + ":" + tipLevel;
     }
 
     // ==================== 练习模块 ====================
@@ -112,7 +95,7 @@ public final class CacheKeys {
     // ==================== 会话模块 ====================
 
     /** 会话详情 */
-    public static String sessionDetail(String sessionId) {
+    public static String sessionDetail(Integer sessionId) {
         return "session:detail:" + sessionId;
     }
 
@@ -134,7 +117,7 @@ public final class CacheKeys {
     }
 
     /** 会话事件回放 */
-    public static String eventReplay(String sessionId) {
+    public static String eventReplay(Integer sessionId) {
         return "event:replay:" + sessionId;
     }
 
@@ -149,7 +132,7 @@ public final class CacheKeys {
     }
 
     /** 会话事件统计 */
-    public static String eventStats(String sessionId) {
+    public static String eventStats(Integer sessionId) {
         return "event:stats:" + sessionId;
     }
 
@@ -159,12 +142,12 @@ public final class CacheKeys {
     }
 
     /** 最近事件（含 limit） */
-    public static String eventRecent(String sessionId, Integer limit) {
+    public static String eventRecent(Integer sessionId, Integer limit) {
         return "event:recent:" + sessionId + ":" + limit;
     }
 
     /** 最近事件前缀（用于按会话废弃全部 limit 变体） */
-    public static String eventRecentPrefix(String sessionId) {
+    public static String eventRecentPrefix(Integer sessionId) {
         return "event:recent:" + sessionId + ":";
     }
 
@@ -208,7 +191,7 @@ public final class CacheKeys {
     }
 
     /** 会话运行记录 */
-    public static String sandboxSession(String sessionId) {
+    public static String sandboxSession(Integer sessionId) {
         return "sandbox:session:" + sessionId;
     }
 
@@ -229,6 +212,14 @@ public final class CacheKeys {
     public static String sandboxVerify(Integer unitId, String codeHash) {
         return "sandbox:verify:" + unitId + ":" + codeHash;
     }
+
+    /** 会话-单元进度（FR-B-01 单元解锁） */
+    public static String sessionUnitProgress(Integer sessionId) {
+        return "session:unitProgress:" + sessionId;
+    }
+
+    /** 风险学生排行（FR-B-05 看板） */
+    public static final String RISK_RANKING = "risk:ranking";
 
     // ==================== LLM 模块 ====================
 

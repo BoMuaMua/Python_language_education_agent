@@ -11,9 +11,6 @@ import lombok.AllArgsConstructor;
 @NoArgsConstructor
 @AllArgsConstructor
 public class RunCodeVo {
-    /** 学习会话ID */
-    private String sessionId;
-
     /** 代码内容 */
     private String code;
 

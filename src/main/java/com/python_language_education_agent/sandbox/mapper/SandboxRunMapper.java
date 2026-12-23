@@ -69,7 +69,7 @@ public class SandboxRunMapper {
     /**
      * 按会话号查询运行记录
      */
-    public List<SandboxRun> findBySessionId(String sessionId) {
+    public List<SandboxRun> findBySessionId(Integer sessionId) {
         log.info("SandboxRunMapper.findBySessionId 事件流: 进入, sessionId=" + sessionId);
         List<SandboxRun> result; // 事件流日志临时变量
         RecordList<SandboxRun, Integer> records = model.newQuery()
@@ -129,7 +129,7 @@ public class SandboxRunMapper {
     /**
      * 按状态统计（评估环用：成功/失败/超时计数）
      */
-    public long countBySessionIdAndStatus(String sessionId, Integer status) {
+    public long countBySessionIdAndStatus(Integer sessionId, Integer status) {
         log.info("SandboxRunMapper.countBySessionIdAndStatus 事件流: 进入, sessionId=" + sessionId + ", status=" + status);
         long result; // 事件流日志临时变量
         result = model.newQuery()

@@ -18,7 +18,7 @@ public class Eventlog {
     @Primary
     private Integer eventId;
 
-    private String sessionId;
+    private Integer sessionId;
 
     private Integer userId;
 

@@ -7,6 +7,7 @@ import lombok.extern.slf4j.Slf4j;
 import com.python_language_education_agent.common.BusinessException;
 import com.python_language_education_agent.question.entity.QuestionBank;
 import com.python_language_education_agent.question.mapper.QuestionBankMapper;
+import com.python_language_education_agent.llm.service.LlmService;
 import org.springframework.stereotype.Service;
 
 import java.util.LinkedHashMap;
@@ -25,10 +26,12 @@ public class QuestionBankService {
 
     private final QuestionBankMapper mapper;
     private final RedisUtil redisUtil;
+    private final LlmService llmService;
 
-    public QuestionBankService(QuestionBankMapper mapper, RedisUtil redisUtil) {
+    public QuestionBankService(QuestionBankMapper mapper, RedisUtil redisUtil, LlmService llmService) {
         this.mapper = mapper;
         this.redisUtil = redisUtil;
+        this.llmService = llmService;
     }
 
     /**
@@ -106,10 +109,10 @@ public class QuestionBankService {
     }
 
     /**
-     * 题目列表（按章节/难度/节筛选）
+     * 题目列表（按难度/节筛选）
      */
-    public List<QuestionBank> listQuestions(Integer sectionId, Integer difficulty, Integer chapId) {
-        log.info("QuestionBankService.listQuestions 事件流: 进入, sectionId=" + sectionId + ", difficulty=" + difficulty + ", chapId=" + chapId);
+    public List<QuestionBank> listQuestions(Integer sectionId, Integer difficulty) {
+        log.info("QuestionBankService.listQuestions 事件流: 进入, sectionId=" + sectionId + ", difficulty=" + difficulty);
         List<QuestionBank> result; // 事件流日志临时变量
         // 先查 Redis 缓存，命中直接返回；未命中查 MySQL 后写入缓存
         if (sectionId != null) {
@@ -132,18 +135,6 @@ public class QuestionBankService {
                 return cached;
             }
             result = mapper.findByDifficulty(difficulty);
-            redisUtil.putCache(cacheKey, result);
-            log.info("QuestionBankService.listQuestions 事件流: 返回, 结果: " + result);
-            return result;
-        }
-        if (chapId != null) {
-            String cacheKey = CacheKeys.questionListByChap(chapId);
-            List<QuestionBank> cached = redisUtil.getCache(cacheKey, new TypeReference<List<QuestionBank>>() {});
-            if (cached != null) {
-                log.info("QuestionBankService.listQuestions 事件流: 返回, 结果: 缓存命中");
-                return cached;
-            }
-            result = mapper.findByChapId(chapId);
             redisUtil.putCache(cacheKey, result);
             log.info("QuestionBankService.listQuestions 事件流: 返回, 结果: " + result);
             return result;
@@ -189,39 +180,39 @@ public class QuestionBankService {
     }
 
     /**
-     * 分级提示披露：按 tipLevel 返回对应提示（0=无提示, 1-4=对应提示）
-     * 提示内容不返回答案，只返回 tip 字段
+     * 大模型渐进式引导提示: 把题目和引导等级喂给大模型, 生成不含答案的引导提示
+     * 提示按 (questionId, tipLevel) 缓存, 避免重复调用大模型
      */
-    public Map<String, Object> getTips(Integer questionId, Integer tipLevel) {
-        log.info("QuestionBankService.getTips 事件流: 进入, questionId=" + questionId + ", tipLevel=" + tipLevel);
+    public Map<String, Object> generateGuideTip(Integer questionId, Integer tipLevel) {
+        log.info("QuestionBankService.generateGuideTip 事件流: 进入, questionId=" + questionId + ", tipLevel=" + tipLevel);
         Map<String, Object> __logResult; // 事件流日志临时变量
-        // 先查 Redis 缓存，命中直接返回；未命中查 MySQL 后写入缓存
-        String cacheKey = CacheKeys.questionTips(questionId, tipLevel);
+        if (tipLevel == null || tipLevel < 1 || tipLevel > 4) {
+            throw new BusinessException("引导等级无效(1-4)");
+        }
+        // 先查 Redis 缓存
+        String cacheKey = CacheKeys.questionGuideTip(questionId, tipLevel);
         Map<String, Object> cached = redisUtil.getCache(cacheKey, Map.class);
         if (cached != null) {
-            log.info("QuestionBankService.getTips 事件流: 返回, 结果: 缓存命中");
+            log.info("QuestionBankService.generateGuideTip 事件流: 返回, 结果: 缓存命中");
             return cached;
         }
         QuestionBank question = mapper.findByQuestionId(questionId);
         if (question == null) {
             throw new BusinessException("题目不存在");
         }
-        if (tipLevel == null || tipLevel < 0 || tipLevel > 4) {
-            throw new BusinessException("提示等级无效(0-4)");
-        }
-
+        // 调用大模型生成引导提示(不喂答案字段, 只喂题目和引导等级)
+        String guide = llmService.generateGuideTip(
+                question.getQuestionContent(),
+                question.getQuestionOptions(),
+                tipLevel
+        );
         Map<String, Object> result = new LinkedHashMap<>();
         result.put("questionId", questionId);
         result.put("tipLevel", tipLevel);
-
-        String[] tips = {question.getTip1(), question.getTip2(), question.getTip3(), question.getTip4()};
-        // 披露到第 tipLevel 级：返回前 tipLevel 个提示
-        for (int i = 0; i < tipLevel && i < tips.length; i++) {
-            result.put("tip" + (i + 1), tips[i]);
-        }
+        result.put("guide", guide);
         redisUtil.putCache(cacheKey, result);
         __logResult = result;
-        log.info("QuestionBankService.getTips 事件流: 返回, 结果: " + __logResult);
+        log.info("QuestionBankService.generateGuideTip 事件流: 返回, 结果: " + __logResult);
         return __logResult;
     }
 }

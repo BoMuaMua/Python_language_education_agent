@@ -7,6 +7,9 @@ import com.python_language_education_agent.session.entity.vo.CreateSessionVo;
 import com.python_language_education_agent.session.entity.vo.UpdateSessionVo;
 import com.python_language_education_agent.session.entity.vo.UpdateLevelVo;
 import com.python_language_education_agent.session.service.LearningSessionService;
+import com.python_language_education_agent.session.service.UnitProgressService;
+import com.python_language_education_agent.session.service.DisclosureService;
+import com.python_language_education_agent.session.entity.vo.DisclosureVo;
 import com.python_language_education_agent.auth.context.UserContext;
 import com.python_language_education_agent.common.BusinessException;
 import org.springframework.web.bind.annotation.*;
@@ -25,9 +28,47 @@ import java.util.stream.Collectors;
 public class LearningSessionController {
 
     private final LearningSessionService service;
+    private final UnitProgressService unitProgressService;
+    private final DisclosureService disclosureService;
 
-    public LearningSessionController(LearningSessionService service) {
+    public LearningSessionController(LearningSessionService service, UnitProgressService unitProgressService, DisclosureService disclosureService) {
         this.service = service;
+        this.unitProgressService = unitProgressService;
+        this.disclosureService = disclosureService;
+    }
+
+    /**
+     * FR-B-01：获取当前用户活跃会话的单元解锁与进度全览
+     */
+    @GetMapping("/units")
+    public Result<List<Map<String, Object>>> getUnitOverview() {
+        log.info("LearningSessionController.getUnitOverview 事件流: 进入");
+        Result<List<Map<String, Object>>> result; // 事件流日志临时变量
+        Integer userId = getCurrentUserId();
+        LearningSession active = service.resolveActiveSession(userId);
+        List<Map<String, Object>> overview = unitProgressService.getUnitOverview(active.getSessionId(), userId);
+        result = Result.success(overview);
+        log.info("LearningSessionController.getUnitOverview 事件流: 返回, 结果: " + result);
+        return result;
+    }
+
+    /**
+     * FR-B-02：生成指定单元在指定披露层级的内容（L1-L4 渐进披露）
+     */
+    @PostMapping("/disclosure")
+    public Result<Map<String, Object>> getDisclosure(@RequestBody DisclosureVo vo) {
+        log.info("LearningSessionController.getDisclosure 事件流: 进入, vo=" + vo);
+        Result<Map<String, Object>> result; // 事件流日志临时变量
+        Integer userId = getCurrentUserId();
+        LearningSession active = service.resolveActiveSession(userId);
+        Map<String, Object> disclosure = disclosureService.generateDisclosure(vo.getUnitId(), vo.getLevel(), active.getSessionId(), userId);
+        // 记录提示消耗（kHintBudget 追踪）
+        if (!Boolean.TRUE.equals(disclosure.get("budgetExceeded"))) {
+            disclosureService.consumeHint(active.getSessionId(), userId, vo.getUnitId(), vo.getLevel());
+        }
+        result = Result.success(disclosure);
+        log.info("LearningSessionController.getDisclosure 事件流: 返回, 结果: " + result);
+        return result;
     }
 
     /**
@@ -39,22 +80,23 @@ public class LearningSessionController {
         Result<Map<String, Object>> result; // 事件流日志临时变量
         Integer userId = getCurrentUserId();
 
-        LearningSession session = service.createSession(userId, vo.getCourseId(), vo.getChapId());
+        LearningSession session = service.createSession(userId, vo.getCourseId());
         result = Result.success("会话创建成功", toMap(session));
         log.info("LearningSessionController.createSession 事件流: 返回, 结果: " + result);
         return result;
     }
 
     /**
-     * 获取会话详情
+     * 获取当前用户的活跃会话详情（后端自动定位，无需前端传 sessionId）
      */
-    @GetMapping("/{sessionId}")
-    public Result<Map<String, Object>> getSession(@PathVariable String sessionId) {
-        log.info("LearningSessionController.getSession 事件流: 进入, sessionId=" + sessionId);
+    @GetMapping("/current")
+    public Result<Map<String, Object>> getCurrentSession() {
+        log.info("LearningSessionController.getCurrentSession 事件流: 进入");
         Result<Map<String, Object>> result; // 事件流日志临时变量
-        LearningSession session = service.getSession(sessionId);
+        Integer userId = getCurrentUserId();
+        LearningSession session = service.resolveActiveSession(userId);
         result = Result.success(toMap(session));
-        log.info("LearningSessionController.getSession 事件流: 返回, 结果: " + result);
+        log.info("LearningSessionController.getCurrentSession 事件流: 返回, 结果: " + result);
         return result;
     }
 
@@ -87,88 +129,88 @@ public class LearningSessionController {
     }
 
     /**
-     * 更新会话
+     * 更新当前用户的活跃会话（后端自动定位，无需前端传 sessionId）
      */
-    @PutMapping("/{sessionId}")
-    public Result<Map<String, Object>> updateSession(@PathVariable String sessionId, @RequestBody UpdateSessionVo vo) {
-        log.info("LearningSessionController.updateSession 事件流: 进入, sessionId=" + sessionId + ", vo=" + vo);
+    @PutMapping("/current")
+    public Result<Map<String, Object>> updateCurrentSession(@RequestBody UpdateSessionVo vo) {
+        log.info("LearningSessionController.updateCurrentSession 事件流: 进入, vo=" + vo);
         Result<Map<String, Object>> result; // 事件流日志临时变量
+        Integer userId = getCurrentUserId();
+        LearningSession active = service.resolveActiveSession(userId);
+
         LearningSession session = new LearningSession();
-        session.setSessionId(sessionId);
+        session.setSessionId(active.getSessionId());
         session.setCourseId(vo.getCourseId());
-        session.setChapId(vo.getChapId());
         session.setCurrentLevel(vo.getCurrentLevel());
 
         LearningSession updated = service.updateSession(session);
         result = Result.success("会话更新成功", toMap(updated));
-        log.info("LearningSessionController.updateSession 事件流: 返回, 结果: " + result);
+        log.info("LearningSessionController.updateCurrentSession 事件流: 返回, 结果: " + result);
         return result;
     }
 
     /**
-     * 结束会话
+     * 结束当前用户的活跃会话（后端自动定位，无需前端传 sessionId）
      */
-    @PostMapping("/{sessionId}/end")
-    public Result<Void> endSession(@PathVariable String sessionId) {
-        log.info("LearningSessionController.endSession 事件流: 进入, sessionId=" + sessionId);
+    @PostMapping("/current/end")
+    public Result<Void> endCurrentSession() {
+        log.info("LearningSessionController.endCurrentSession 事件流: 进入");
         Result<Void> result; // 事件流日志临时变量
-        service.endSession(sessionId);
+        Integer userId = getCurrentUserId();
+        LearningSession active = service.resolveActiveSession(userId);
+        service.endSession(active.getSessionId());
         result = Result.success("会话已结束", null);
-        log.info("LearningSessionController.endSession 事件流: 返回, 结果: " + result);
+        log.info("LearningSessionController.endCurrentSession 事件流: 返回, 结果: " + result);
         return result;
     }
 
     /**
-     * 记录失败
+     * 记录当前用户活跃会话的失败（后端自动定位，无需前端传 sessionId）
      */
-    @PostMapping("/{sessionId}/fail")
-    public Result<Map<String, Object>> recordFail(@PathVariable String sessionId) {
-        log.info("LearningSessionController.recordFail 事件流: 进入, sessionId=" + sessionId);
+    @PostMapping("/current/fail")
+    public Result<Map<String, Object>> recordCurrentFail() {
+        log.info("LearningSessionController.recordCurrentFail 事件流: 进入");
         Result<Map<String, Object>> result; // 事件流日志临时变量
-        LearningSession session = service.recordFail(sessionId);
+        Integer userId = getCurrentUserId();
+        LearningSession active = service.resolveActiveSession(userId);
+        LearningSession session = service.recordFail(active.getSessionId());
         result = Result.success("失败已记录", toMap(session));
-        log.info("LearningSessionController.recordFail 事件流: 返回, 结果: " + result);
+        log.info("LearningSessionController.recordCurrentFail 事件流: 返回, 结果: " + result);
         return result;
     }
 
     /**
-     * 重置失败计数
+     * 重置当前用户活跃会话的失败计数（后端自动定位，无需前端传 sessionId）
      */
-    @PostMapping("/{sessionId}/reset-fail")
-    public Result<Map<String, Object>> resetFail(@PathVariable String sessionId) {
-        log.info("LearningSessionController.resetFail 事件流: 进入, sessionId=" + sessionId);
+    @PostMapping("/current/reset-fail")
+    public Result<Map<String, Object>> resetCurrentFail() {
+        log.info("LearningSessionController.resetCurrentFail 事件流: 进入");
         Result<Map<String, Object>> result; // 事件流日志临时变量
-        LearningSession session = service.resetFail(sessionId);
+        Integer userId = getCurrentUserId();
+        LearningSession active = service.resolveActiveSession(userId);
+        LearningSession session = service.resetFail(active.getSessionId());
         result = Result.success("失败计数已重置", toMap(session));
-        log.info("LearningSessionController.resetFail 事件流: 返回, 结果: " + result);
+        log.info("LearningSessionController.resetCurrentFail 事件流: 返回, 结果: " + result);
         return result;
     }
 
     /**
-     * 记录求助
+     * 记录当前用户活跃会话的求助（后端自动定位，无需前端传 sessionId）
      */
-    @PostMapping("/{sessionId}/help")
-    public Result<Map<String, Object>> recordHelp(@PathVariable String sessionId) {
-        log.info("LearningSessionController.recordHelp 事件流: 进入, sessionId=" + sessionId);
+    @PostMapping("/current/help")
+    public Result<Map<String, Object>> recordCurrentHelp() {
+        log.info("LearningSessionController.recordCurrentHelp 事件流: 进入");
         Result<Map<String, Object>> result; // 事件流日志临时变量
-        LearningSession session = service.recordHelp(sessionId);
+        Integer userId = getCurrentUserId();
+        LearningSession active = service.resolveActiveSession(userId);
+        LearningSession session = service.recordHelp(active.getSessionId());
         result = Result.success("求助已记录", toMap(session));
-        log.info("LearningSessionController.recordHelp 事件流: 返回, 结果: " + result);
+        log.info("LearningSessionController.recordCurrentHelp 事件流: 返回, 结果: " + result);
         return result;
     }
 
-    /**
-     * 更新披露等级
-     */
-    @PutMapping("/{sessionId}/level")
-    public Result<Map<String, Object>> updateLevel(@PathVariable String sessionId, @RequestBody UpdateLevelVo vo) {
-        log.info("LearningSessionController.updateLevel 事件流: 进入, sessionId=" + sessionId + ", vo=" + vo);
-        Result<Map<String, Object>> result; // 事件流日志临时变量
-        LearningSession session = service.updateLevel(sessionId, vo.getLevel());
-        result = Result.success("披露等级已更新", toMap(session));
-        log.info("LearningSessionController.updateLevel 事件流: 返回, 结果: " + result);
-        return result;
-    }
+    // FR-B-02：手动 updateLevel 接口已删除。披露层级由系统自动管理：
+    // recordFail 每失败2次升1级、recordHelp 每求助1次升1级（封顶L4不跳级）、resetFail 判题通过回落L1。
 
     /**
      * 获取当前用户 ID（从上下文）
@@ -195,7 +237,6 @@ public class LearningSessionController {
         map.put("sessionId", session.getSessionId());
         map.put("userId", session.getUserId());
         map.put("courseId", session.getCourseId());
-        map.put("chapId", session.getChapId());
         map.put("currentLevel", session.getCurrentLevel());
         map.put("failCount", session.getFailCount());
         map.put("helpCount", session.getHelpCount());

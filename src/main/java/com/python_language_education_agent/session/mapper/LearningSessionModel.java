@@ -12,7 +12,7 @@ import org.springframework.stereotype.Component;
  * 学习会话数据模型 (gaarason ORM)
  */
 @Component
-public class LearningSessionModel extends Model<QueryBuilder<LearningSession, String>, LearningSession, String> {
+public class LearningSessionModel extends Model<QueryBuilder<LearningSession, Integer>, LearningSession, Integer> {
 
     private GaarasonDataSource gaarasonDataSource;
 

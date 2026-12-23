@@ -18,7 +18,7 @@ public class SandboxRun {
     @Primary
     private Integer runId;
 
-    private String sessionId;
+    private Integer sessionId;
 
     private Integer userId;
 

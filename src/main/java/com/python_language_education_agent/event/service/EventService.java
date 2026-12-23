@@ -40,7 +40,7 @@ public class EventService {
     /**
      * 废弃某会话与某用户相关的全部事件缓存（新事件写入后调用）
      */
-    private void evictEventCaches(String sessionId, Integer userId) {
+    private void evictEventCaches(Integer sessionId, Integer userId) {
         redisUtil.evict(CacheKeys.eventReplay(sessionId));
         redisUtil.evict(CacheKeys.eventStats(sessionId));
         redisUtil.evictByPrefix(CacheKeys.eventRecentPrefix(sessionId));
@@ -63,11 +63,11 @@ public class EventService {
      * @param description 事件描述
      * @return 事件 ID
      */
-    public Integer record(String sessionId, Integer userId, String eventType, AgentRole agentRole, String payload, String description) {
+    public Integer record(Integer sessionId, Integer userId, String eventType, AgentRole agentRole, String payload, String description) {
         log.info("EventService.record 事件流: 进入, sessionId=" + sessionId + ", userId=" + userId + ", eventType=" + eventType + ", agentRole=" + agentRole + ", payload=" + payload + ", description=" + description);
         Integer result; // 事件流日志临时变量
-        if (sessionId == null || sessionId.isBlank()) {
-            throw new BusinessException("会话号不能为空");
+        if (sessionId == null) {
+            throw new BusinessException("会话ID不能为空");
         }
         if (userId == null) {
             throw new BusinessException("用户 ID 不能为空");
@@ -104,7 +104,7 @@ public class EventService {
     /**
      * 记录事件（无角色标识）
      */
-    public Integer record(String sessionId, Integer userId, String eventType, String payload, String description) {
+    public Integer record(Integer sessionId, Integer userId, String eventType, String payload, String description) {
         log.info("EventService.record 事件流: 进入, sessionId=" + sessionId + ", userId=" + userId + ", eventType=" + eventType + ", payload=" + payload + ", description=" + description);
         Integer result; // 事件流日志临时变量
         result = record(sessionId, userId, eventType, null, payload, description);
@@ -138,7 +138,7 @@ public class EventService {
     /**
      * 事件回放：按会话号回放完整学习过程（时间正序）
      */
-    public List<Eventlog> replay(String sessionId) {
+    public List<Eventlog> replay(Integer sessionId) {
         log.info("EventService.replay 事件流: 进入, sessionId=" + sessionId);
         List<Eventlog> result; // 事件流日志临时变量
         // 先查 Redis 缓存，命中直接返回；未命中查 MySQL 后写入缓存
@@ -199,7 +199,7 @@ public class EventService {
     /**
      * 看板统计：按会话聚合各事件类型数量
      */
-    public Map<String, Object> sessionStats(String sessionId) {
+    public Map<String, Object> sessionStats(Integer sessionId) {
         log.info("EventService.sessionStats 事件流: 进入, sessionId=" + sessionId);
         Map<String, Object> result; // 事件流日志临时变量
         // 先查 Redis 缓存，命中直接返回；未命中查 MySQL 后写入缓存
@@ -254,7 +254,7 @@ public class EventService {
     /**
      * 最近事件（会话内）
      */
-    public List<Eventlog> getRecentEvents(String sessionId, int limit) {
+    public List<Eventlog> getRecentEvents(Integer sessionId, int limit) {
         log.info("EventService.getRecentEvents 事件流: 进入, sessionId=" + sessionId + ", limit=" + limit);
         List<Eventlog> result; // 事件流日志临时变量
         // 先查 Redis 缓存，命中直接返回；未命中查 MySQL 后写入缓存

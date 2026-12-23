@@ -6,9 +6,14 @@ import com.python_language_education_agent.common.BusinessException;
 import com.python_language_education_agent.common.Result;
 import com.python_language_education_agent.sandbox.entity.SandboxRun;
 import com.python_language_education_agent.sandbox.entity.SyntaxUnit;
+import com.python_language_education_agent.sandbox.entity.vo.CodeCheckVo;
 import com.python_language_education_agent.sandbox.entity.vo.RunCodeVo;
 import com.python_language_education_agent.sandbox.entity.vo.VerifyCodeVo;
 import com.python_language_education_agent.sandbox.service.SandboxService;
+import com.python_language_education_agent.sandbox.service.ToolWhitelistService;
+import com.python_language_education_agent.auth.annotation.RequireRole;
+import com.python_language_education_agent.session.service.LearningSessionService;
+import com.python_language_education_agent.session.entity.LearningSession;
 import org.springframework.web.bind.annotation.*;
 
 import java.util.HashMap;
@@ -25,9 +30,13 @@ import java.util.stream.Collectors;
 public class SandboxController {
 
     private final SandboxService service;
+    private final LearningSessionService sessionService;
+    private final ToolWhitelistService whitelistService;
 
-    public SandboxController(SandboxService service) {
+    public SandboxController(SandboxService service, LearningSessionService sessionService, ToolWhitelistService whitelistService) {
         this.service = service;
+        this.sessionService = sessionService;
+        this.whitelistService = whitelistService;
     }
 
     /**
@@ -39,7 +48,9 @@ public class SandboxController {
         Result<Map<String, Object>> result; // 事件流日志临时变量
         Integer userId = getCurrentUserId();
 
-        SandboxRun run = service.submitCode(vo.getSessionId(), userId, vo.getCode(), vo.getUnitId(), vo.getQuestionId());
+        // 会话由后端自动定位，前端无需传 sessionId
+        LearningSession active = sessionService.resolveActiveSession(userId);
+        SandboxRun run = service.submitCode(active.getSessionId(), userId, vo.getCode(), vo.getUnitId(), vo.getQuestionId());
         result = Result.success("代码已执行", toMap(run));
         log.info("SandboxController.runCode 事件流: 返回, 结果: " + result);
         return result;
@@ -59,15 +70,17 @@ public class SandboxController {
     }
 
     /**
-     * 会话运行记录
+     * 当前用户活跃会话的运行记录（后端自动定位，无需前端传 sessionId）
      */
-    @GetMapping("/runs/session/{sessionId}")
-    public Result<List<Map<String, Object>>> getSessionRuns(@PathVariable String sessionId) {
-        log.info("SandboxController.getSessionRuns 事件流: 进入, sessionId=" + sessionId);
+    @GetMapping("/runs/session/current")
+    public Result<List<Map<String, Object>>> getCurrentSessionRuns() {
+        log.info("SandboxController.getCurrentSessionRuns 事件流: 进入");
         Result<List<Map<String, Object>>> result; // 事件流日志临时变量
-        List<SandboxRun> runs = service.getSessionRuns(sessionId);
+        Integer userId = getCurrentUserId();
+        LearningSession active = sessionService.resolveActiveSession(userId);
+        List<SandboxRun> runs = service.getSessionRuns(active.getSessionId());
         result = Result.success(runs.stream().map(this::toMap).collect(Collectors.toList()));
-        log.info("SandboxController.getSessionRuns 事件流: 返回, 结果: " + result);
+        log.info("SandboxController.getCurrentSessionRuns 事件流: 返回, 结果: " + result);
         return result;
     }
 
@@ -122,13 +135,70 @@ public class SandboxController {
         return result;
     }
 
+    /**
+     * POST /api/sandbox/check — 代码安全检查(白名单拦截)
+     * 静态分析代码, 检测网络/文件写/进程启动等越权调用, 违规写入审计表
+     */
+    @PostMapping("/check")
+    public Result<Map<String, Object>> checkCode(@RequestBody CodeCheckVo vo) {
+        log.info("SandboxController.checkCode 事件流: 进入, vo=" + vo);
+        Result<Map<String, Object>> result; // 事件流日志临时变量
+        Integer userId = getCurrentUserId();
+        result = Result.success("代码安全检查完成", whitelistService.checkCode(vo.getCode(), userId));
+        log.info("SandboxController.checkCode 事件流: 返回, 结果: " + result);
+        return result;
+    }
+
+    /**
+     * GET /api/sandbox/check/stats — 拦截统计
+     * 教师(role=2)/超管(role=3)可查看全部, 学生只看自己
+     */
+    @GetMapping("/check/stats")
+    public Result<Map<String, Object>> getCheckStats() {
+        log.info("SandboxController.getCheckStats 事件流: 进入");
+        Result<Map<String, Object>> result; // 事件流日志临时变量
+        UserContext.CurrentUser user = getCurrentUserOrThrow();
+        Integer role = user.getRole();
+        Integer userId; // 事件流日志临时变量
+        if (role != null && (role == 2 || role == 3)) {
+            userId = null; // 教师/超管查看全部
+        } else {
+            userId = user.getUserId(); // 学生看自己
+        }
+        result = Result.success(whitelistService.getInterceptStats(userId));
+        log.info("SandboxController.getCheckStats 事件流: 返回, 结果: " + result);
+        return result;
+    }
+
+    /**
+     * GET /api/sandbox/check/verify — 白名单验证(教师/超管)
+     * 构造3类越权测试代码, 验证全部被拦截
+     */
+    @GetMapping("/check/verify")
+    @RequireRole({2, 3})
+    public Result<Map<String, Object>> verifyWhitelist() {
+        log.info("SandboxController.verifyWhitelist 事件流: 进入");
+        Result<Map<String, Object>> result; // 事件流日志临时变量
+        result = Result.success(whitelistService.verifyWhitelist());
+        log.info("SandboxController.verifyWhitelist 事件流: 返回, 结果: " + result);
+        return result;
+    }
+
+    private UserContext.CurrentUser getCurrentUserOrThrow() {
+        log.info("SandboxController.getCurrentUserOrThrow 事件流: 进入");
+        UserContext.CurrentUser result; // 事件流日志临时变量
+        result = UserContext.getCurrentUser();
+        if (result == null) {
+            throw new BusinessException(401, "未认证");
+        }
+        log.info("SandboxController.getCurrentUserOrThrow 事件流: 返回, 结果: " + result);
+        return result;
+    }
+
     private Integer getCurrentUserId() {
         log.info("SandboxController.getCurrentUserId 事件流: 进入");
         Integer result; // 事件流日志临时变量
-        UserContext.CurrentUser user = UserContext.getCurrentUser();
-        if (user == null) {
-            throw new BusinessException(401, "未认证");
-        }
+        UserContext.CurrentUser user = getCurrentUserOrThrow();
         result = user.getUserId();
         log.info("SandboxController.getCurrentUserId 事件流: 返回, 结果: " + result);
         return result;

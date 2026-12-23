@@ -119,26 +119,6 @@ public class QuestionBankMapper {
     }
 
     /**
-     * 按章节查询
-     */
-    public List<QuestionBank> findByChapId(Integer chapId) {
-        log.info("QuestionBankMapper.findByChapId 事件流: 进入, chapId=" + chapId);
-        List<QuestionBank> result; // 事件流日志临时变量
-        RecordList<QuestionBank, Integer> records = model.newQuery()
-                .where("chap_id", chapId)
-                .orderBy("question_id", OrderBy.ASC)
-                .get();
-        if (records == null || records.isEmpty()) {
-            result = Collections.emptyList();
-            log.info("QuestionBankMapper.findByChapId 事件流: 返回, 结果: " + result);
-            return result;
-        }
-        result = records.toObjectList();
-        log.info("QuestionBankMapper.findByChapId 事件流: 返回, 结果: " + result);
-        return result;
-    }
-
-    /**
      * 全部题目
      */
     public List<QuestionBank> findAll() {

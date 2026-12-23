@@ -18,9 +18,6 @@ public class CourseSection {
 
     private Integer courseId;
 
-    /** 所属语法章节 python_chaps.chap_id */
-    private Integer chapId;
-
     private String sectionName;
 
     private Integer order;

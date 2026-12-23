@@ -8,6 +8,10 @@ import com.python_language_education_agent.common.Result;
 import com.python_language_education_agent.practice.entity.Practice;
 import com.python_language_education_agent.question.entity.QuestionBank;
 import com.python_language_education_agent.practice.entity.vo.SubmitAnswerVo;
+import com.python_language_education_agent.practice.entity.vo.PracticeCreateVo;
+
+import java.time.LocalDateTime;
+import java.time.format.DateTimeFormatter;
 import com.python_language_education_agent.practice.service.PracticeService;
 import org.springframework.web.bind.annotation.*;
 
@@ -34,9 +38,21 @@ public class PracticeController {
      */
     @PostMapping
     @RequireRole({2, 3})
-    public Result<Map<String, Object>> createPractice(@RequestBody Practice practice) {
-        log.info("PracticeController.createPractice 事件流: 进入, practice=" + practice);
+    public Result<Map<String, Object>> createPractice(@RequestBody PracticeCreateVo vo) {
+        log.info("PracticeController.createPractice 事件流: 进入, vo=" + vo);
         Result<Map<String, Object>> result; // 事件流日志临时变量
+        // VO 转实体，避免实体直收
+        Practice practice = new Practice();
+        practice.setCourseId(vo.getCourseId());
+        practice.setPracticeName(vo.getPracticeName());
+        practice.setPracticeDescription(vo.getPracticeDescription());
+        practice.setQuestionIds(vo.getQuestionIds());
+        practice.setScore(vo.getScore());
+        practice.setStatus(vo.getStatus());
+        practice.setQuestionSetter(vo.getQuestionSetter());
+        if (vo.getDeadline() != null && !vo.getDeadline().isEmpty()) {
+            practice.setDeadline(LocalDateTime.parse(vo.getDeadline(), DateTimeFormatter.ISO_DATE_TIME));
+        }
         Integer practiceId = practiceService.createPractice(practice, getCurrentUserId());
         Map<String, Object> data = new LinkedHashMap<>();
         data.put("practiceId", practiceId);

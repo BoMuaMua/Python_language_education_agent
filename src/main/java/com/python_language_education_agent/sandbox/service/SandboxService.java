@@ -1,6 +1,7 @@
 package com.python_language_education_agent.sandbox.service;
 
 import com.fasterxml.jackson.core.type.TypeReference;
+import com.fasterxml.jackson.databind.ObjectMapper;
 import com.python_language_education_agent.common.redis.CacheKeys;
 import com.python_language_education_agent.common.redis.RedisUtil;
 import lombok.extern.slf4j.Slf4j;
@@ -14,29 +15,50 @@ import org.springframework.stereotype.Service;
 import java.io.BufferedReader;
 import java.io.InputStreamReader;
 import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.nio.file.Paths;
 import java.security.MessageDigest;
 import java.util.ArrayList;
+import java.util.Comparator;
 import java.util.HashMap;
 import java.util.HexFormat;
 import java.util.List;
 import java.util.Map;
 import java.util.concurrent.TimeUnit;
+import java.util.stream.Stream;
 
 /**
  * 代码沙箱服务：提交代码 → 执行 → stdout/stderr/traceback 回写
+ * <p>
+ * 沙箱加固: 代码写入临时目录 main.py 执行(不在服务端进程内 -c 拼接),
+ * 输出截断(stdout≤10000字符, stderr≤5000字符), 8 秒超时强制销毁,
+ * 环境变量剔除敏感键, 失败时经 TracebackParser 生成结构化 JSON traceback。
  */
 @Service
 @Slf4j
 public class SandboxService {
 
+    /** 事件流日志临时变量: stdout 累积上限(字符) */
+    private static final int STDOUT_MAX_CHARS = 10000;
+    /** 事件流日志临时变量: stderr 累积上限(字符) */
+    private static final int STDERR_MAX_CHARS = 5000;
+    /** 事件流日志临时变量: 执行超时(秒) */
+    private static final int EXEC_TIMEOUT_SECONDS = 8;
+    /** 事件流日志临时变量: 输出截断标记 */
+    private static final String TRUNCATED_MARK = "\n...[输出已截断]";
+
     private final SandboxRunMapper runMapper;
     private final SyntaxUnitMapper unitMapper;
     private final RedisUtil redisUtil;
+    private final TracebackParser tracebackParser;
+    private final ObjectMapper objectMapper = new ObjectMapper();
 
-    public SandboxService(SandboxRunMapper runMapper, SyntaxUnitMapper unitMapper, RedisUtil redisUtil) {
+    public SandboxService(SandboxRunMapper runMapper, SyntaxUnitMapper unitMapper, RedisUtil redisUtil, TracebackParser tracebackParser) {
         this.runMapper = runMapper;
         this.unitMapper = unitMapper;
         this.redisUtil = redisUtil;
+        this.tracebackParser = tracebackParser;
     }
 
     /**
@@ -49,11 +71,11 @@ public class SandboxService {
      * @param questionId 题目 ID（可空）
      * @return 运行记录
      */
-    public SandboxRun submitCode(String sessionId, Integer userId, String code, Integer unitId, Integer questionId) {
+    public SandboxRun submitCode(Integer sessionId, Integer userId, String code, Integer unitId, Integer questionId) {
         log.info("SandboxService.submitCode 事件流: 进入, sessionId=" + sessionId + ", userId=" + userId + ", code=[已脱敏], unitId=" + unitId + ", questionId=" + questionId);
         SandboxRun result; // 事件流日志临时变量
-        if (sessionId == null || sessionId.isBlank()) {
-            throw new BusinessException("会话号不能为空");
+        if (sessionId == null) {
+            throw new BusinessException("会话ID不能为空");
         }
         if (userId == null) {
             throw new BusinessException("用户 ID 不能为空");
@@ -85,57 +107,138 @@ public class SandboxService {
 
     /**
      * 执行代码（本地 Python 沙箱）
+     * 沙箱加固: 临时目录写入 main.py → ProcessBuilder 执行 → 8 秒超时 → 输出截断 → finally 删除临时目录
      */
     private void executeCode(SandboxRun run) {
-        log.info("SandboxService.executeCode 事件流: 进入, run=" + run);
+        log.info("SandboxService.executeCode 事件流: 进入, runId=" + run.getRunId());
+        Path tempDir = null; // 事件流日志临时变量
         try {
-            ProcessBuilder pb = new ProcessBuilder("python", "-c", run.getCodeContent());
+            // 1. 写入临时目录下的 main.py
+            tempDir = Files.createTempDirectory("python_sandbox_");
+            Path scriptFile = tempDir.resolve("main.py");
+            Files.write(scriptFile, run.getCodeContent().getBytes(StandardCharsets.UTF_8));
+
+            // 2. 构建进程: python 临时文件绝对路径, 工作目录为临时目录
+            ProcessBuilder pb = new ProcessBuilder("python", scriptFile.toAbsolutePath().toString());
             pb.redirectErrorStream(false);
+            pb.directory(tempDir.toFile());
+            // 3. 环境变量加固: 剔除含 PASSWORD/SECRET/TOKEN/KEY 的敏感键
+            pb.environment().keySet().removeIf(key -> {
+                String upperKey = key.toUpperCase();
+                return upperKey.contains("PASSWORD") || upperKey.contains("SECRET") || upperKey.contains("TOKEN") || upperKey.contains("KEY");
+            });
+
             Process process = pb.start();
 
-            StringBuilder stdout = new StringBuilder();
-            StringBuilder stderr = new StringBuilder();
+            StringBuilder stdout = new StringBuilder(); // 事件流日志临时变量
+            StringBuilder stderr = new StringBuilder(); // 事件流日志临时变量
+            boolean stdoutTruncated = false; // 事件流日志临时变量
+            boolean stderrTruncated = false; // 事件流日志临时变量
 
             try (BufferedReader outReader = new BufferedReader(new InputStreamReader(process.getInputStream()));
                  BufferedReader errReader = new BufferedReader(new InputStreamReader(process.getErrorStream()))) {
                 String line;
                 while ((line = outReader.readLine()) != null) {
-                    stdout.append(line).append("\n");
+                    // 达到上限后停止累积但继续读干流, 避免进程写管道阻塞
+                    if (stdout.length() < STDOUT_MAX_CHARS) {
+                        stdout.append(line).append("\n");
+                        if (stdout.length() > STDOUT_MAX_CHARS) {
+                            stdoutTruncated = true;
+                        }
+                    } else {
+                        stdoutTruncated = true;
+                    }
                 }
                 while ((line = errReader.readLine()) != null) {
-                    stderr.append(line).append("\n");
+                    if (stderr.length() < STDERR_MAX_CHARS) {
+                        stderr.append(line).append("\n");
+                        if (stderr.length() > STDERR_MAX_CHARS) {
+                            stderrTruncated = true;
+                        }
+                    } else {
+                        stderrTruncated = true;
+                    }
                 }
             }
 
-            boolean finished = process.waitFor(10, TimeUnit.SECONDS);
+            boolean finished = process.waitFor(EXEC_TIMEOUT_SECONDS, TimeUnit.SECONDS);
             if (!finished) {
+                // 4. 超时: 强制销毁进程并写入超时 traceback
                 process.destroyForcibly();
                 run.setStatus(3); // 超时
-                run.setStdout(stdout.toString());
-                run.setStderr("执行超时");
+                String stdoutText = stdout.toString() + (stdoutTruncated ? TRUNCATED_MARK : "");
+                String stderrText = "执行超时(超过" + EXEC_TIMEOUT_SECONDS + "秒), 可能存在死循环";
+                run.setStdout(stdoutText);
+                run.setStderr(stderrText);
+                Map<String, Object> timeoutInfo = new HashMap<>();
+                timeoutInfo.put("errorType", "Timeout");
+                timeoutInfo.put("lineNumber", null);
+                timeoutInfo.put("message", "执行超时(超过" + EXEC_TIMEOUT_SECONDS + "秒), 可能存在死循环");
+                timeoutInfo.put("syntaxUnit", null);
+                timeoutInfo.put("suggestion", "代码疑似包含死循环或长时间阻塞, 请检查循环退出条件与输入数据规模");
+                run.setTraceback(objectMapper.writeValueAsString(timeoutInfo));
             } else if (process.exitValue() == 0) {
                 run.setStatus(1); // 成功
-                run.setStdout(stdout.toString());
-                run.setStderr(stderr.toString());
+                run.setStdout(stdout.toString() + (stdoutTruncated ? TRUNCATED_MARK : ""));
+                run.setStderr(stderr.toString() + (stderrTruncated ? TRUNCATED_MARK : ""));
             } else {
                 run.setStatus(2); // 失败
-                run.setStdout(stdout.toString());
-                run.setStderr(stderr.toString());
-                run.setTraceback(extractTraceback(stderr.toString()));
+                String stderrText = stderr.toString() + (stderrTruncated ? TRUNCATED_MARK : "");
+                run.setStdout(stdout.toString() + (stdoutTruncated ? TRUNCATED_MARK : ""));
+                run.setStderr(stderrText);
+                // 5. 失败时结构化解析 traceback, 序列化为 JSON 存入 traceback 字段
+                Map<String, Object> structured = tracebackParser.parse(stderrText);
+                run.setTraceback(objectMapper.writeValueAsString(structured));
             }
         } catch (Exception e) {
             log.error("SandboxService.executeCode 执行出错: " + e.getMessage(), e);
             run.setStatus(2);
             run.setStderr("执行异常: " + e.getMessage());
-            run.setTraceback(e.toString());
+            try {
+                Map<String, Object> errInfo = new HashMap<>();
+                errInfo.put("errorType", "Exception");
+                errInfo.put("lineNumber", null);
+                errInfo.put("message", e.getMessage());
+                errInfo.put("syntaxUnit", null);
+                errInfo.put("suggestion", "服务端执行环境异常, 请稍后重试或联系管理员");
+                run.setTraceback(objectMapper.writeValueAsString(errInfo));
+            } catch (Exception ex) {
+                log.error("SandboxService.executeCode 序列化异常信息出错: " + ex.getMessage(), ex);
+                run.setTraceback(e.toString());
+            }
+        } finally {
+            // 6. 递归删除临时目录
+            deleteRecursively(tempDir);
         }
 
         runMapper.update(run);
     }
 
     /**
-     * 从 stderr 提取 traceback
+     * 递归删除目录及其内容(沙箱临时目录清理)
      */
+    private void deleteRecursively(Path dir) {
+        if (dir == null) {
+            return;
+        }
+        try (Stream<Path> walk = Files.walk(dir)) {
+            walk.sorted(Comparator.reverseOrder())
+                    .forEach(path -> {
+                        try {
+                            Files.delete(path);
+                        } catch (Exception e) {
+                            log.error("SandboxService.deleteRecursively 删除文件出错: " + e.getMessage(), e);
+                        }
+                    });
+        } catch (Exception e) {
+            log.error("SandboxService.deleteRecursively 执行出错: " + e.getMessage(), e);
+        }
+    }
+
+    /**
+     * 从 stderr 提取 traceback（历史遗留方法, 现已由 TracebackParser 结构化解析取代, 不再被调用）
+     */
+    @SuppressWarnings("unused")
     private String extractTraceback(String stderr) {
         log.info("SandboxService.extractTraceback 事件流: 进入, stderr=" + stderr);
         String result; // 事件流日志临时变量
@@ -176,7 +279,7 @@ public class SandboxService {
     /**
      * 按会话查询运行记录
      */
-    public List<SandboxRun> getSessionRuns(String sessionId) {
+    public List<SandboxRun> getSessionRuns(Integer sessionId) {
         log.info("SandboxService.getSessionRuns 事件流: 进入, sessionId=" + sessionId);
         List<SandboxRun> result; // 事件流日志临时变量
         // 先查 Redis 缓存，命中直接返回；未命中查 MySQL 后写入缓存

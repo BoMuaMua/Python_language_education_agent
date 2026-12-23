@@ -18,8 +18,6 @@ public class Practice {
     @Primary
     private Integer practiceId;
 
-    private Integer chapId;
-
     private Integer courseId;
 
     private String practiceName;

@@ -6,21 +6,25 @@ import lombok.AllArgsConstructor;
 import lombok.Data;
 import lombok.NoArgsConstructor;
 
-// 语法章节表
+import java.time.LocalDateTime;
+
+// 八周课程周计划表
 @Data
 @NoArgsConstructor
 @AllArgsConstructor
-@Table(name = "python_chaps")
-public class PythonChap {
+@Table(name = "course_week_plan")
+public class CourseWeekPlan {
 
     @Primary
-    private Integer chapId;
+    private Integer planId;
 
-    private String chapName;
+    private Integer weekNo;
 
-    private Integer order;
+    private String weekTitle;
 
     private String description;
 
-    private String externalLink;
+    private Integer orderIndex;
+
+    private LocalDateTime createTime;
 }

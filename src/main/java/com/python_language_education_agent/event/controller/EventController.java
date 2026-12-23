@@ -8,6 +8,8 @@ import com.python_language_education_agent.event.entity.AgentRole;
 import com.python_language_education_agent.event.entity.vo.RecordEventVo;
 import com.python_language_education_agent.event.entity.Eventlog;
 import com.python_language_education_agent.event.service.EventService;
+import com.python_language_education_agent.session.service.LearningSessionService;
+import com.python_language_education_agent.session.entity.LearningSession;
 import org.springframework.web.bind.annotation.*;
 
 import java.util.HashMap;
@@ -24,9 +26,11 @@ import java.util.stream.Collectors;
 public class EventController {
 
     private final EventService service;
+    private final LearningSessionService sessionService;
 
-    public EventController(EventService service) {
+    public EventController(EventService service, LearningSessionService sessionService) {
         this.service = service;
+        this.sessionService = sessionService;
     }
 
     /**
@@ -54,7 +58,9 @@ public class EventController {
             }
         }
 
-        Integer eventId = service.record(vo.getSessionId(), userId, vo.getEventType(), agentRole, vo.getPayload(), vo.getDescription());
+        // 会话由后端自动定位，前端无需传 sessionId
+        LearningSession active = sessionService.resolveActiveSession(userId);
+        Integer eventId = service.record(active.getSessionId(), userId, vo.getEventType(), agentRole, vo.getPayload(), vo.getDescription());
 
         Map<String, Object> data = new HashMap<>();
         data.put("eventId", eventId);
@@ -77,22 +83,24 @@ public class EventController {
     }
 
     /**
-     * 事件回放：按会话号回放完整学习过程
+     * 事件回放：回放当前用户活跃会话的完整学习过程（后端自动定位，无需前端传 sessionId）
      */
-    @GetMapping("/replay/{sessionId}")
-    public Result<List<Map<String, Object>>> replay(@PathVariable String sessionId) {
-        log.info("EventController.replay 事件流: 进入, sessionId=" + sessionId);
+    @GetMapping("/replay/current")
+    public Result<List<Map<String, Object>>> replayCurrent() {
+        log.info("EventController.replayCurrent 事件流: 进入");
         Result<List<Map<String, Object>>> result; // 事件流日志临时变量
-        List<Eventlog> events = service.replay(sessionId);
+        Integer userId = getCurrentUserId();
+        LearningSession active = sessionService.resolveActiveSession(userId);
+        List<Eventlog> events = service.replay(active.getSessionId());
         result = Result.success(events.stream().map(this::toMap).collect(Collectors.toList()));
-        log.info("EventController.replay 事件流: 返回, 结果: " + result);
+        log.info("EventController.replayCurrent 事件流: 返回, 结果: " + result);
         return result;
     }
 
     /**
-     * 当前用户的事件列表
+     * 当前用户的事件列表（/me，避免与 /{eventId} 路由冲突）
      */
-    @GetMapping
+    @GetMapping("/me")
     public Result<List<Map<String, Object>>> getUserEvents() {
         log.info("EventController.getUserEvents 事件流: 进入");
         Result<List<Map<String, Object>>> result; // 事件流日志临时变量
@@ -117,14 +125,16 @@ public class EventController {
     }
 
     /**
-     * 看板统计：按会话聚合各事件类型数量
+     * 看板统计：当前用户活跃会话的各事件类型数量（后端自动定位，无需前端传 sessionId）
      */
-    @GetMapping("/stats/{sessionId}")
-    public Result<Map<String, Object>> sessionStats(@PathVariable String sessionId) {
-        log.info("EventController.sessionStats 事件流: 进入, sessionId=" + sessionId);
+    @GetMapping("/stats/current")
+    public Result<Map<String, Object>> currentSessionStats() {
+        log.info("EventController.currentSessionStats 事件流: 进入");
         Result<Map<String, Object>> result; // 事件流日志临时变量
-        result = Result.success(service.sessionStats(sessionId));
-        log.info("EventController.sessionStats 事件流: 返回, 结果: " + result);
+        Integer userId = getCurrentUserId();
+        LearningSession active = sessionService.resolveActiveSession(userId);
+        result = Result.success(service.sessionStats(active.getSessionId()));
+        log.info("EventController.currentSessionStats 事件流: 返回, 结果: " + result);
         return result;
     }
 
@@ -142,16 +152,17 @@ public class EventController {
     }
 
     /**
-     * 最近事件
+     * 最近事件：当前用户活跃会话的最近事件（后端自动定位，无需前端传 sessionId）
      */
-    @GetMapping("/recent/{sessionId}")
-    public Result<List<Map<String, Object>>> recentEvents(@PathVariable String sessionId,
-                                                          @RequestParam(defaultValue = "10") int limit) {
-                                                              log.info("EventController.recentEvents 事件流: 进入, sessionId=" + sessionId + ", limit=" + limit);
-                                                              Result<List<Map<String, Object>>> result; // 事件流日志临时变量
-        List<Eventlog> events = service.getRecentEvents(sessionId, limit);
+    @GetMapping("/recent/current")
+    public Result<List<Map<String, Object>>> recentCurrentEvents(@RequestParam(defaultValue = "10") int limit) {
+        log.info("EventController.recentCurrentEvents 事件流: 进入, limit=" + limit);
+        Result<List<Map<String, Object>>> result; // 事件流日志临时变量
+        Integer userId = getCurrentUserId();
+        LearningSession active = sessionService.resolveActiveSession(userId);
+        List<Eventlog> events = service.getRecentEvents(active.getSessionId(), limit);
         result = Result.success(events.stream().map(this::toMap).collect(Collectors.toList()));
-        log.info("EventController.recentEvents 事件流: 返回, 结果: " + result);
+        log.info("EventController.recentCurrentEvents 事件流: 返回, 结果: " + result);
         return result;
     }
 

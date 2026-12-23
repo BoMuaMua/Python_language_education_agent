@@ -53,10 +53,12 @@ public class AuthInterceptor implements HandlerInterceptor {
 
         HandlerMethod handlerMethod = (HandlerMethod) handler;
 
-        // 如果认证未启用，直接放行
+        // 如果认证未启用，注入默认用户并放行
         if (!authEnabled) {
+            // 注入默认用户，使控制器能正常获取userId
+            UserContext.setCurrentUser(new UserContext.CurrentUser(1, "default", 1));
             result = true;
-            log.info("AuthInterceptor.preHandle 事件流: 返回, 结果: " + result);
+            log.info("AuthInterceptor.preHandle 事件流: auth未启用, 注入默认用户并放行, 结果: " + result);
             return result;
         }
 
@@ -91,8 +93,12 @@ public class AuthInterceptor implements HandlerInterceptor {
 
     @Override
     public void afterCompletion(HttpServletRequest request, HttpServletResponse response, Object handler, Exception ex) throws Exception {
-        log.info("AuthInterceptor.afterCompletion 事件流: 进入, request=" + request + ", response=" + response + ", handler=" + handler + ", ex=[异常]");
-        log.error("AuthInterceptor.afterCompletion 报错内容: " + ex.getMessage(), ex);
+        log.info("AuthInterceptor.afterCompletion 事件流: 进入, request=" + request + ", response=" + response + ", handler=" + handler);
+        if (ex != null) {
+            log.error("AuthInterceptor.afterCompletion 报错内容: " + ex.getMessage(), ex);
+        } else {
+            log.info("AuthInterceptor.afterCompletion 事件流: 请求处理正常, 无异常");
+        }
         // 请求结束后清除上下文
         UserContext.clear();
     }

@@ -128,4 +128,24 @@ public class LlmServiceImpl implements LlmService {
             return String.valueOf(text.hashCode());
         }
     }
+
+    @Override
+    public String generateGuideTip(String questionContent, String questionOptions, Integer tipLevel) {
+        log.info("LlmServiceImpl.generateGuideTip 事件流: 进入, questionContent=" + questionContent + ", tipLevel=" + tipLevel);
+        String result; // 事件流日志临时变量
+        int level = tipLevel == null ? 1 : Math.max(1, Math.min(4, tipLevel));
+        String optionsPart = (questionOptions == null || questionOptions.isBlank()) ? "" : "\n选项:\n" + questionOptions;
+        String prompt = "你是一名Python编程教学导师。学生正在做一道题目, 需要你给出渐进式引导提示帮助学生自己思考出答案。\n\n"
+                + "题目:\n" + questionContent + optionsPart + "\n\n"
+                + "引导等级: " + level + " (1=最委婉, 只点明考察方向; 4=最接近答案, 但仍不能直接说出正确选项或完整答案)\n\n"
+                + "硬性要求:\n"
+                + "1. 绝对不能直接给出正确答案、正确选项字母或完整正确代码;\n"
+                + "2. 用启发式提问或关键点提示, 引导学生自己推理;\n"
+                + "3. 引导等级越高, 提示越接近答案, 但依然守住第1条;\n"
+                + "4. 回答简洁, 不超过80字, 不要用markdown格式。";
+        result = callLlm(prompt);
+        log.info("LlmServiceImpl.generateGuideTip 事件流: 返回, 结果: " + result);
+        return result;
+    }
+
 }

@@ -9,7 +9,6 @@ import org.springframework.stereotype.Repository;
 import java.time.LocalDateTime;
 import java.util.Collections;
 import java.util.List;
-import java.util.UUID;
 
 /**
  * 学习会话数据访问 (gaarason ORM)
@@ -27,10 +26,10 @@ public class LearningSessionMapper {
     /**
      * 按会话号查找
      */
-    public LearningSession findBySessionId(String sessionId) {
+    public LearningSession findBySessionId(Integer sessionId) {
         log.info("LearningSessionMapper.findBySessionId 事件流: 进入, sessionId=" + sessionId);
         LearningSession result; // 事件流日志临时变量
-        Record<LearningSession, String> record = model.find(sessionId);
+        Record<LearningSession, Integer> record = model.find(sessionId);
         result = record != null ? record.toObject() : null;
         log.info("LearningSessionMapper.findBySessionId 事件流: 返回, 结果: " + result);
         return result;
@@ -42,7 +41,7 @@ public class LearningSessionMapper {
     public List<LearningSession> findByUserId(Integer userId) {
         log.info("LearningSessionMapper.findByUserId 事件流: 进入, userId=" + userId);
         List<LearningSession> result; // 事件流日志临时变量
-        RecordList<LearningSession, String> records = model.newQuery()
+        RecordList<LearningSession, Integer> records = model.newQuery()
                 .where("user_id", userId)
                 .get();
         if (records == null || records.isEmpty()) {
@@ -61,7 +60,7 @@ public class LearningSessionMapper {
     public List<LearningSession> findByUserIdAndStatus(Integer userId, Integer status) {
         log.info("LearningSessionMapper.findByUserIdAndStatus 事件流: 进入, userId=" + userId + ", status=" + status);
         List<LearningSession> result; // 事件流日志临时变量
-        RecordList<LearningSession, String> records = model.newQuery()
+        RecordList<LearningSession, Integer> records = model.newQuery()
                 .where("user_id", userId)
                 .where("status", status)
                 .get();
@@ -76,15 +75,11 @@ public class LearningSessionMapper {
     }
 
     /**
-     * 插入会话，返回生成的会话号
+     * 插入会话，返回生成的会话 ID（自增主键）
      */
-    public String insert(LearningSession session) {
+    public Integer insert(LearningSession session) {
         log.info("LearningSessionMapper.insert 事件流: 进入, session=" + session);
-        String result; // 事件流日志临时变量
-        // 生成 UUID 作为会话号
-        if (session.getSessionId() == null || session.getSessionId().isBlank()) {
-            session.setSessionId(UUID.randomUUID().toString());
-        }
+        Integer result; // 事件流日志临时变量
         session.setStartTime(LocalDateTime.now());
         session.setLastActiveTime(LocalDateTime.now());
         if (session.getCurrentLevel() == null) {
@@ -100,7 +95,7 @@ public class LearningSessionMapper {
             session.setStatus(0);
         }
 
-        Record<LearningSession, String> record = model.create(session);
+        Record<LearningSession, Integer> record = model.create(session);
         result = record.getEntity().getSessionId();
         log.info("LearningSessionMapper.insert 事件流: 返回, 结果: " + result);
         return result;
@@ -113,7 +108,7 @@ public class LearningSessionMapper {
         log.info("LearningSessionMapper.update 事件流: 进入, session=" + session);
         int result; // 事件流日志临时变量
         session.setLastActiveTime(LocalDateTime.now());
-        Record<LearningSession, String> record = model.update(session);
+        Record<LearningSession, Integer> record = model.update(session);
         result = record != null ? 1 : 0;
         log.info("LearningSessionMapper.update 事件流: 返回, 结果: " + result);
         return result;
@@ -122,7 +117,7 @@ public class LearningSessionMapper {
     /**
      * 增加失败计数
      */
-    public int incrementFailCount(String sessionId) {
+    public int incrementFailCount(Integer sessionId) {
         log.info("LearningSessionMapper.incrementFailCount 事件流: 进入, sessionId=" + sessionId);
         int result; // 事件流日志临时变量
         LearningSession session = findBySessionId(sessionId);
@@ -140,7 +135,7 @@ public class LearningSessionMapper {
     /**
      * 重置失败计数
      */
-    public int resetFailCount(String sessionId) {
+    public int resetFailCount(Integer sessionId) {
         log.info("LearningSessionMapper.resetFailCount 事件流: 进入, sessionId=" + sessionId);
         int result; // 事件流日志临时变量
         LearningSession session = findBySessionId(sessionId);
@@ -158,7 +153,7 @@ public class LearningSessionMapper {
     /**
      * 增加求助计数
      */
-    public int incrementHelpCount(String sessionId) {
+    public int incrementHelpCount(Integer sessionId) {
         log.info("LearningSessionMapper.incrementHelpCount 事件流: 进入, sessionId=" + sessionId);
         int result; // 事件流日志临时变量
         LearningSession session = findBySessionId(sessionId);
@@ -176,7 +171,7 @@ public class LearningSessionMapper {
     /**
      * 更新披露等级
      */
-    public int updateLevel(String sessionId, Integer level) {
+    public int updateLevel(Integer sessionId, Integer level) {
         log.info("LearningSessionMapper.updateLevel 事件流: 进入, sessionId=" + sessionId + ", level=" + level);
         int result; // 事件流日志临时变量
         LearningSession session = findBySessionId(sessionId);
@@ -194,7 +189,7 @@ public class LearningSessionMapper {
     /**
      * 结束会话
      */
-    public int endSession(String sessionId) {
+    public int endSession(Integer sessionId) {
         log.info("LearningSessionMapper.endSession 事件流: 进入, sessionId=" + sessionId);
         int result; // 事件流日志临时变量
         LearningSession session = findBySessionId(sessionId);

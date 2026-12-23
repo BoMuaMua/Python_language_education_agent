@@ -38,6 +38,18 @@ public class EventlogMapper {
     }
 
     /**
+     * 更新事件(按主键 event_id 更新非空字段)
+     */
+    public Integer update(Eventlog event) {
+        log.info("EventlogMapper.update 事件流: 进入, eventId=" + event.getEventId());
+        Integer result; // 事件流日志临时变量
+        Record<Eventlog, Integer> record = model.update(event);
+        result = record.getEntity().getEventId();
+        log.info("EventlogMapper.update 事件流: 返回, 结果: " + result);
+        return result;
+    }
+
+    /**
      * 插入事件，返回事件 ID
      */
     public Integer insert(Eventlog event) {
@@ -58,7 +70,7 @@ public class EventlogMapper {
     /**
      * 按会话号查询事件（回放用，按事件 ID 升序）
      */
-    public List<Eventlog> findBySessionId(String sessionId) {
+    public List<Eventlog> findBySessionId(Integer sessionId) {
         log.info("EventlogMapper.findBySessionId 事件流: 进入, sessionId=" + sessionId);
         List<Eventlog> result; // 事件流日志临时变量
         RecordList<Eventlog, Integer> records = model.newQuery()
@@ -118,7 +130,7 @@ public class EventlogMapper {
     /**
      * 按会话号 + 事件类型查询
      */
-    public List<Eventlog> findBySessionIdAndType(String sessionId, String eventType) {
+    public List<Eventlog> findBySessionIdAndType(Integer sessionId, String eventType) {
         log.info("EventlogMapper.findBySessionIdAndType 事件流: 进入, sessionId=" + sessionId + ", eventType=" + eventType);
         List<Eventlog> result; // 事件流日志临时变量
         RecordList<Eventlog, Integer> records = model.newQuery()
@@ -139,7 +151,7 @@ public class EventlogMapper {
     /**
      * 统计某会话按事件类型的数量（看板用）
      */
-    public long countBySessionIdAndType(String sessionId, String eventType) {
+    public long countBySessionIdAndType(Integer sessionId, String eventType) {
         log.info("EventlogMapper.countBySessionIdAndType 事件流: 进入, sessionId=" + sessionId + ", eventType=" + eventType);
         long result; // 事件流日志临时变量
         result = model.newQuery()
@@ -166,7 +178,7 @@ public class EventlogMapper {
     /**
      * 按会话号查询最近 N 条事件（倒序）
      */
-    public List<Eventlog> findRecentBySessionId(String sessionId, int limit) {
+    public List<Eventlog> findRecentBySessionId(Integer sessionId, int limit) {
         log.info("EventlogMapper.findRecentBySessionId 事件流: 进入, sessionId=" + sessionId + ", limit=" + limit);
         List<Eventlog> result; // 事件流日志临时变量
         RecordList<Eventlog, Integer> records = model.newQuery()
@@ -181,6 +193,69 @@ public class EventlogMapper {
         }
         result = records.toObjectList();
         log.info("EventlogMapper.findRecentBySessionId 事件流: 返回, 结果: " + result);
+        return result;
+    }
+
+    /**
+     * 按链路 recordId 查询事件（链路回放用, 按事件时间正序）
+     * 链路事件的 event_description 统一带 "[链路 recordId=N] " 前缀, 用 LIKE 前缀匹配;
+     * gaarason 的 whereLike(column, value) 会在 value 不含 % 时自动补成 %value%（包含匹配）,
+     * 这里传入带前导 % 的值以确保是前缀匹配语义。
+     */
+    public List<Eventlog> findByRecordId(Integer recordId) {
+        log.info("EventlogMapper.findByRecordId 事件流: 进入, recordId=" + recordId);
+        List<Eventlog> result; // 事件流日志临时变量
+        if (recordId == null) {
+            result = Collections.emptyList();
+            log.info("EventlogMapper.findByRecordId 事件流: 返回, 结果: " + result);
+            return result;
+        }
+        // 链路描述前缀: "[链路 recordId=N] "
+        String prefix = "[链路 recordId=" + recordId + "]";
+        RecordList<Eventlog, Integer> records = model.newQuery()
+                .whereLike("event_description", prefix)
+                .orderBy("event_time", OrderBy.ASC)
+                .get();
+        if (records == null || records.isEmpty()) {
+            result = Collections.emptyList();
+            log.info("EventlogMapper.findByRecordId 事件流: 返回, 结果: " + result);
+            return result;
+        }
+        result = records.toObjectList();
+        log.info("EventlogMapper.findByRecordId 事件流: 返回, 结果: 共 " + result.size() + " 条");
+        return result;
+    }
+
+    /**
+     * 统计某事件类型总数（看板用）
+     */
+    public long countByEventType(String eventType) {
+        log.info("EventlogMapper.countByEventType 事件流: 进入, eventType=" + eventType);
+        long result; // 事件流日志临时变量
+        result = model.newQuery()
+                .where("event_type", eventType)
+                .aggregate(AggregatesType.count, "event_id");
+        log.info("EventlogMapper.countByEventType 事件流: 返回, 结果: " + result);
+        return result;
+    }
+
+    /**
+     * 查询全部链路事件（教师端流程记录用, 仅取 event_description 带 "[链路 recordId=" 前缀的记录, 按事件时间正序）
+     */
+    public List<Eventlog> findAllChainEvents() {
+        log.info("EventlogMapper.findAllChainEvents 事件流: 进入");
+        List<Eventlog> result; // 事件流日志临时变量
+        RecordList<Eventlog, Integer> records = model.newQuery()
+                .whereLike("event_description", "[链路 recordId=")
+                .orderBy("event_time", OrderBy.ASC)
+                .get();
+        if (records == null || records.isEmpty()) {
+            result = Collections.emptyList();
+            log.info("EventlogMapper.findAllChainEvents 事件流: 返回, 结果: " + result);
+            return result;
+        }
+        result = records.toObjectList();
+        log.info("EventlogMapper.findAllChainEvents 事件流: 返回, 结果: 共 " + result.size() + " 条");
         return result;
     }
 }
