@@ -50,4 +50,15 @@ public interface LlmService {
     String generateGuideTip(@V("questionContent") String questionContent,
                             @V("questionOptions") String questionOptions,
                             @V("tipLevel") Integer tipLevel);
+
+    /**
+     * 编程题语义判题 (大模型审查学生代码是否正确解答题意, 不强制依赖题库参考答案)
+     * @param questionContent 题目内容
+     * @param studentCode 学生提交的代码
+     * @param referenceCode 题库参考代码(可空, 仅作补充参考)
+     * @return 大模型返回的 JSON 字符串: {"correct":true/false,"reason":"..."}
+     */
+    String judgeProgrammingSemantically(@V("questionContent") String questionContent,
+                                        @V("studentCode") String studentCode,
+                                        @V("referenceCode") String referenceCode);
 }

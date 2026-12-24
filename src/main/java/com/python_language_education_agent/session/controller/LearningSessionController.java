@@ -209,6 +209,51 @@ public class LearningSessionController {
         return result;
     }
 
+    /**
+     * 记录当前用户活跃会话的失败（前端约定路径 /api/sessions/fail，后端自动定位活跃会话）
+     */
+    @PostMapping("/fail")
+    public Result<Map<String, Object>> recordFail() {
+        log.info("LearningSessionController.recordFail 事件流: 进入");
+        Result<Map<String, Object>> result; // 事件流日志临时变量
+        Integer userId = getCurrentUserId();
+        LearningSession active = service.resolveActiveSession(userId);
+        LearningSession session = service.recordFail(active.getSessionId());
+        result = Result.success("失败已记录", toMap(session));
+        log.info("LearningSessionController.recordFail 事件流: 返回, 结果: " + result);
+        return result;
+    }
+
+    /**
+     * 重置当前用户活跃会话的失败计数（前端约定路径 /api/sessions/reset-fail，后端自动定位活跃会话）
+     */
+    @PostMapping("/reset-fail")
+    public Result<Map<String, Object>> resetFail() {
+        log.info("LearningSessionController.resetFail 事件流: 进入");
+        Result<Map<String, Object>> result; // 事件流日志临时变量
+        Integer userId = getCurrentUserId();
+        LearningSession active = service.resolveActiveSession(userId);
+        LearningSession session = service.resetFail(active.getSessionId());
+        result = Result.success("失败计数已重置", toMap(session));
+        log.info("LearningSessionController.resetFail 事件流: 返回, 结果: " + result);
+        return result;
+    }
+
+    /**
+     * 记录当前用户活跃会话的求助（前端约定路径 /api/sessions/help，后端自动定位活跃会话）
+     */
+    @PostMapping("/help")
+    public Result<Map<String, Object>> recordHelp() {
+        log.info("LearningSessionController.recordHelp 事件流: 进入");
+        Result<Map<String, Object>> result; // 事件流日志临时变量
+        Integer userId = getCurrentUserId();
+        LearningSession active = service.resolveActiveSession(userId);
+        LearningSession session = service.recordHelp(active.getSessionId());
+        result = Result.success("求助已记录", toMap(session));
+        log.info("LearningSessionController.recordHelp 事件流: 返回, 结果: " + result);
+        return result;
+    }
+
     // FR-B-02：手动 updateLevel 接口已删除。披露层级由系统自动管理：
     // recordFail 每失败2次升1级、recordHelp 每求助1次升1级（封顶L4不跳级）、resetFail 判题通过回落L1。
 

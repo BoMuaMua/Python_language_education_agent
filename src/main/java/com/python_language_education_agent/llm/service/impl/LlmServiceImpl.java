@@ -148,4 +148,22 @@ public class LlmServiceImpl implements LlmService {
         return result;
     }
 
+    @Override
+    public String judgeProgrammingSemantically(String questionContent, String studentCode, String referenceCode) {
+        log.info("LlmServiceImpl.judgeProgrammingSemantically 事件流: 进入, questionContent=" + questionContent + ", studentCode=[已脱敏], referenceCode=[已脱敏]");
+        String result; // 事件流日志临时变量
+        String refPart = (referenceCode == null || referenceCode.isBlank()) ? "" : "\n【参考代码(仅补充参考, 学生代码不必与其一致)】:\n" + referenceCode;
+        String prompt = "你是一名Python编程判题导师。请判断学生提交的代码是否正确解答题目要求。\n\n"
+                + "【题目要求】:\n" + questionContent + "\n\n"
+                + "【学生代码】:\n" + studentCode + refPart + "\n\n"
+                + "判题规则:\n"
+                + "1. 重点判断学生代码的功能是否正确(能否实现题目要求), 不要机械比对参考代码;\n"
+                + "2. 学生代码与参考代码写法不同但功能正确, 应判正确;\n"
+                + "3. 代码有语法错误、逻辑错误、或未实现题目要求, 判错误;\n"
+                + "4. 只输出JSON, 格式: {\"correct\":true或false,\"reason\":\"一句话理由\"}, 不要输出其他内容。";
+        result = callLlm(prompt);
+        log.info("LlmServiceImpl.judgeProgrammingSemantically 事件流: 返回, 结果: " + result);
+        return result;
+    }
+
 }

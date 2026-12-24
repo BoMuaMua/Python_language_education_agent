@@ -138,4 +138,58 @@ public class UserMapper {
         return result;
     }
 
+    /**
+     * 按角色查找用户（1学生 2教师 3超管）
+     */
+    public List<User> findByRole(Integer role) {
+        log.info("UserMapper.findByRole 事件流: 进入, role=" + role);
+        List<User> result; // 事件流日志临时变量
+        RecordList<User, Integer> records = userModel.newQuery()
+                .where("role", role)
+                .get();
+        if (records == null || records.isEmpty()) {
+            result = Collections.emptyList();
+            log.info("UserMapper.findByRole 事件流: 返回, 结果: " + result);
+            return result;
+        }
+        result = records.toObjectList();
+        log.info("UserMapper.findByRole 事件流: 返回, 结果: " + result);
+        return result;
+    }
+
+    /**
+     * 更新用户角色（按主键）
+     */
+    public int updateRole(Integer userId, Integer role) {
+        log.info("UserMapper.updateRole 事件流: 进入, userId=" + userId + ", role=" + role);
+        int result; // 事件流日志临时变量
+        User user = findById(userId);
+        if (user != null) {
+            user.setRole(role);
+            result = update(user);
+        } else {
+            result = 0;
+        }
+        log.info("UserMapper.updateRole 事件流: 返回, 结果: " + result);
+        return result;
+    }
+
+    /**
+     * 删除用户（按主键）
+     */
+    public int deleteById(Integer userId) {
+        log.info("UserMapper.deleteById 事件流: 进入, userId=" + userId);
+        int result; // 事件流日志临时变量
+        Record<User, Integer> record = userModel.find(userId);
+        if (record == null) {
+            result = 0;
+            log.info("UserMapper.deleteById 事件流: 返回, 结果: " + result);
+            return result;
+        }
+        record.delete();
+        result = 1;
+        log.info("UserMapper.deleteById 事件流: 返回, 结果: " + result);
+        return result;
+    }
+
 }

@@ -13,10 +13,12 @@ import com.python_language_education_agent.question.entity.QuestionBank;
 import com.python_language_education_agent.practice.mapper.AnsweringSituationMapper;
 import com.python_language_education_agent.practice.mapper.PracticeMapper;
 import com.python_language_education_agent.question.mapper.QuestionBankMapper;
+import com.python_language_education_agent.llm.service.LlmService;
 import org.springframework.stereotype.Service;
 
 import java.io.BufferedReader;
 import java.io.InputStreamReader;
+import java.io.OutputStream;
 import java.nio.charset.StandardCharsets;
 import java.time.LocalDateTime;
 import java.util.ArrayList;
@@ -41,13 +43,15 @@ public class PracticeService {
     private final QuestionBankMapper questionMapper;
     private final AnsweringSituationMapper situationMapper;
     private final RedisUtil redisUtil;
+    private final LlmService llmService;
     private final ObjectMapper objectMapper = new ObjectMapper();
 
-    public PracticeService(PracticeMapper practiceMapper, QuestionBankMapper questionMapper, AnsweringSituationMapper situationMapper, RedisUtil redisUtil) {
+    public PracticeService(PracticeMapper practiceMapper, QuestionBankMapper questionMapper, AnsweringSituationMapper situationMapper, RedisUtil redisUtil, LlmService llmService) {
         this.practiceMapper = practiceMapper;
         this.questionMapper = questionMapper;
         this.situationMapper = situationMapper;
         this.redisUtil = redisUtil;
+        this.llmService = llmService;
     }
 
     /**
@@ -307,7 +311,9 @@ public class PracticeService {
             return result;
         }
 
-        // 编程题: 解析 questionAnswerJson 的 tests 数组, 逐项用 python 执行 input 并比对 stdout
+        // 编程题: 执行学生提交的代码, 按 tests 数组逐项比对 stdout
+        // tests[].input 语义: stdin 测试数据(空串/"运行程序"=无输入); 表达式调用(如 f('x'))包装为 print 比对; shell 命令(含空格)走 shell 执行
+        // 执行判题后再接入大模型语义判题: 执行判题未全对时, 由大模型判断代码功能是否正确(不强制依赖题库答案)
         if ("编程题".equals(question.getQuestionType())) {
             List<Map<String, Object>> tests = parseProgrammingTests(question.getQuestionAnswerJson());
             if (!tests.isEmpty()) {
@@ -316,22 +322,40 @@ public class PracticeService {
                 int passed = 0;
                 for (int i = 0; i < tests.size(); i++) {
                     Map<String, Object> testCase = tests.get(i);
-                    Map<String, Object> testResult = judgeProgrammingTest(i + 1, (String) testCase.get("input"), (String) testCase.get("expected_output"));
+                    Map<String, Object> testResult = judgeProgrammingTest(i + 1, answer, (String) testCase.get("input"), (String) testCase.get("expected_output"));
                     testResults.add(testResult);
                     if (Boolean.TRUE.equals(testResult.get("passed"))) {
                         passed++;
                     }
                 }
-                result.put("isCorrect", passed == tests.size());
+                boolean execCorrect = passed == tests.size();
+                // 执行判题未全对 → 大模型语义判题兜底(题库 tests 可能有数据质量问题, 不应强制依赖)
+                if (!execCorrect) {
+                    Boolean semanticCorrect = llmJudgeProgramming(question, answer);
+                    if (semanticCorrect != null && semanticCorrect) {
+                        result.put("isCorrect", true);
+                        result.put("judgeMode", "LLM_SEMANTIC");
+                        result.put("testResults", testResults);
+                        log.info("PracticeService.judgeAnswer 事件流: 返回, 结果: " + result);
+                        return result;
+                    }
+                }
+                result.put("isCorrect", execCorrect);
                 result.put("judgeMode", "PROGRAMMING_TESTS");
                 result.put("testResults", testResults);
             } else {
-                // questionAnswerJson 为空或解析失败: 回退到用 questionAnswer 作为唯一期望输出执行比对
-                String expected = question.getQuestionAnswer();
-                Map<String, Object> testResult = judgeProgrammingTest(1, answer, expected);
-                result.put("isCorrect", Boolean.TRUE.equals(testResult.get("passed")));
-                result.put("judgeMode", "FALLBACK_ANSWER");
-                result.put("testResults", List.of(testResult));
+                // questionAnswerJson 为空或解析失败: 大模型语义判题为主, 执行比对为辅
+                Boolean semanticCorrect = llmJudgeProgramming(question, answer);
+                if (semanticCorrect != null) {
+                    result.put("isCorrect", semanticCorrect);
+                    result.put("judgeMode", "LLM_SEMANTIC");
+                } else {
+                    String expected = question.getQuestionAnswer();
+                    Map<String, Object> testResult = judgeProgrammingTest(1, answer, "", expected);
+                    result.put("isCorrect", Boolean.TRUE.equals(testResult.get("passed")));
+                    result.put("judgeMode", "FALLBACK_ANSWER");
+                    result.put("testResults", List.of(testResult));
+                }
             }
             log.info("PracticeService.judgeAnswer 事件流: 返回, 结果: " + result);
             return result;
@@ -350,6 +374,62 @@ public class PracticeService {
         result.put("judgeMode", "TEXT_COMPARE");
         log.info("PracticeService.judgeAnswer 事件流: 返回, 结果: " + result);
         return result;
+    }
+
+    /**
+     * 大模型语义判题: 让大模型判断学生代码是否正确解答题目要求(不强制依赖题库参考答案)
+     *
+     * @return true=大模型判正确, false=大模型判错误, null=大模型不可用或回复无法解析(调用方回退执行判题)
+     */
+    private Boolean llmJudgeProgramming(QuestionBank question, String studentCode) {
+        log.info("PracticeService.llmJudgeProgramming 事件流: 进入, questionId=" + question.getQuestionId());
+        Boolean result; // 事件流日志临时变量
+        try {
+            String referenceCode = extractReferenceCode(question.getQuestionAnswerJson());
+            String llmReply = llmService.judgeProgrammingSemantically(question.getQuestionContent(), studentCode, referenceCode);
+            if (llmReply == null || llmReply.isBlank() || llmReply.startsWith("[LLM")) {
+                result = null;
+                log.info("PracticeService.llmJudgeProgramming 事件流: 返回, 结果: null(LLM不可用)");
+                return result;
+            }
+            // 解析大模型返回的 JSON: {"correct":true/false,"reason":"..."}
+            String cleaned = llmReply.trim();
+            // 去掉可能的 markdown 代码块包裹
+            if (cleaned.startsWith("```")) {
+                int firstNl = cleaned.indexOf('\n');
+                if (firstNl > 0) { cleaned = cleaned.substring(firstNl + 1); }
+                int lastFence = cleaned.lastIndexOf("```");
+                if (lastFence >= 0) { cleaned = cleaned.substring(0, lastFence); }
+                cleaned = cleaned.trim();
+            }
+            JsonNode node = objectMapper.readTree(cleaned);
+            if (node.has("correct")) {
+                result = node.get("correct").asBoolean();
+            } else {
+                result = null;
+            }
+        } catch (Exception e) {
+            log.error("PracticeService.llmJudgeProgramming 执行出错: " + e.getMessage(), e);
+            result = null;
+        }
+        log.info("PracticeService.llmJudgeProgramming 事件流: 返回, 结果: " + result);
+        return result;
+    }
+
+    /**
+     * 从 questionAnswerJson 中提取 reference_code(可能为空或解析失败)
+     */
+    private String extractReferenceCode(String answerJson) {
+        if (answerJson == null || answerJson.isBlank()) {
+            return null;
+        }
+        try {
+            JsonNode root = objectMapper.readTree(answerJson);
+            JsonNode refNode = root.get("reference_code");
+            return refNode != null && refNode.isTextual() ? refNode.asText() : null;
+        } catch (Exception e) {
+            return null;
+        }
     }
 
     /**
@@ -391,21 +471,58 @@ public class PracticeService {
 
     /**
      * 执行单个编程题测试用例并比对输出（避免循环依赖, 不注入 SandboxService, 自行用 ProcessBuilder 执行）
-     * python -c input 执行, 8 秒超时, stdout 截断 2000 字符, stdout.trim() 与 expected_output.trim() 比对
+     * 执行学生提交的代码, 将 tests[].input 作为 stdin 喂入(空串/"运行程序"=无输入),
+     * 表达式调用(如 f('x'))包装为 print 追加到代码末尾, shell 命令(含空格)走 shell 执行;
+     * 8 秒超时, stdout 截断 2000 字符, stdout.trim() 与 expected_output.trim() 比对
      *
      * @param caseNo         用例序号(1 起)
      * @param studentCode    学生答案代码
+     * @param input          测试输入(stdin 数据或表达式调用)
      * @param expectedOutput 期望输出
      * @return 用例判题结果(passed/actual/expected/timeout)
      */
-    private Map<String, Object> judgeProgrammingTest(int caseNo, String studentCode, String expectedOutput) {
-        log.info("PracticeService.judgeProgrammingTest 事件流: 进入, caseNo=" + caseNo);
+    private Map<String, Object> judgeProgrammingTest(int caseNo, String studentCode, String input, String expectedOutput) {
+        log.info("PracticeService.judgeProgrammingTest 事件流: 进入, caseNo=" + caseNo + ", input=" + input);
         Map<String, Object> result = new LinkedHashMap<>(); // 事件流日志临时变量
         result.put("caseNo", caseNo);
         result.put("expected", expectedOutput);
         try {
-            ProcessBuilder pb = new ProcessBuilder("python", "-c", studentCode);
+            String trimmedInput = input == null ? "" : input.trim();
+            // "运行程序"占位符或空串 = 无 stdin 输入
+            boolean noInput = trimmedInput.isEmpty() || trimmedInput.startsWith("\u8fd0\u884c\u7a0b\u5e8f");
+            // 表达式调用(如 check_identifier('var2')): 函数名(参数) 形式, 包装 print 比对返回值
+            boolean isExprCall = !noInput && trimmedInput.matches("^[a-zA-Z_][a-zA-Z0-9_]*\\s*\\(.*\\)$");
+            // shell 命令题(如 python3 --version): 仅明确以 shell 命令前缀开头的才走 shell, 避免把含空格的 stdin 数据误判
+            boolean isShellCmd = !noInput && !isExprCall && trimmedInput.matches("^(python3?|sh|bash|chmod|cd|ls|cat|echo|mkdir|rm|cp|mv)\\s.*");
+            // 其余(含空格的 stdin 数据/路径) 一律作为 stdin 喂给学生代码
+
+            ProcessBuilder pb;
+            String actualCode;
+            if (isShellCmd) {
+                // shell 命令题: 直接执行 shell 命令
+                pb = new ProcessBuilder("sh", "-c", trimmedInput);
+                actualCode = trimmedInput;
+            } else {
+                // Python 代码题: 学生代码 + (表达式调用时追加 print)
+                StringBuilder codeBuilder = new StringBuilder(studentCode);
+                if (isExprCall) {
+                    codeBuilder.append("\nprint(").append(trimmedInput).append(")");
+                }
+                actualCode = codeBuilder.toString();
+                pb = new ProcessBuilder("python3", "-c", actualCode);
+            }
             Process process = pb.start();
+
+            // 喂 stdin(非表达式/非shell时, input 作为 stdin 数据)
+            if (!noInput && !isExprCall && !isShellCmd) {
+                try (OutputStream os = process.getOutputStream()) {
+                    os.write((trimmedInput + "\n").getBytes(StandardCharsets.UTF_8));
+                    os.flush();
+                }
+            } else {
+                // 关闭 stdin, 避免 input() 阻塞
+                process.getOutputStream().close();
+            }
 
             StringBuilder stdout = new StringBuilder();
             boolean truncated = false; // 事件流日志临时变量
