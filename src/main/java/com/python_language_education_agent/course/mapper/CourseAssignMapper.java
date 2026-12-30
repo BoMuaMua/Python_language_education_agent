@@ -70,6 +70,18 @@ public class CourseAssignMapper {
     }
 
     /**
+     * 更新分配记录（按主键）
+     */
+    public int update(CourseAssign assign) {
+        log.info("CourseAssignMapper.update 事件流: 进入, assign=" + assign);
+        int result; // 事件流日志临时变量
+        Record<CourseAssign, Integer> record = model.update(assign);
+        result = record != null ? 1 : 0;
+        log.info("CourseAssignMapper.update 事件流: 返回, 结果: " + result);
+        return result;
+    }
+
+    /**
      * 插入分配记录
      */
     public Integer insert(CourseAssign assign) {

@@ -5,6 +5,8 @@ import com.python_language_education_agent.common.Result;
 import com.python_language_education_agent.auth.annotation.RequireRole;
 import com.python_language_education_agent.user.entity.User;
 import com.python_language_education_agent.user.entity.vo.UpdateRoleVo;
+import com.python_language_education_agent.user.entity.vo.UserCreateVo;
+import com.python_language_education_agent.user.entity.vo.UserUpdateVo;
 import com.python_language_education_agent.user.service.UserService;
 import org.springframework.web.bind.annotation.*;
 
@@ -37,6 +39,47 @@ public class UserController {
         List<User> users = service.listUsers(role);
         result = Result.success(users.stream().map(this::toMap).collect(Collectors.toList()));
         log.info("UserController.listUsers 事件流: 返回, 结果: " + users.size() + "条");
+        return result;
+    }
+
+    /**
+     * 用户详情
+     */
+    @GetMapping("/{userId}")
+    public Result<Map<String, Object>> getUser(@PathVariable Integer userId) {
+        log.info("UserController.getUser 事件流: 进入, userId=" + userId);
+        Result<Map<String, Object>> result; // 事件流日志临时变量
+        Map<String, Object> data = service.getUserDetail(userId);
+        result = Result.success(data);
+        log.info("UserController.getUser 事件流: 返回, 结果: " + result);
+        return result;
+    }
+
+    /**
+     * 创建用户
+     */
+    @PostMapping
+    public Result<Map<String, Object>> createUser(@RequestBody UserCreateVo vo) {
+        log.info("UserController.createUser 事件流: 进入, vo=" + vo);
+        Result<Map<String, Object>> result; // 事件流日志临时变量
+        Map<String, Object> data = service.createUser(vo.getPhone(), vo.getPassword(), vo.getName(), vo.getAge(),
+                vo.getGender(), vo.getEmail(), vo.getClassId(), vo.getRole());
+        result = Result.success("用户创建成功", data);
+        log.info("UserController.createUser 事件流: 返回, 结果: " + result);
+        return result;
+    }
+
+    /**
+     * 更新用户
+     */
+    @PutMapping("/{userId}")
+    public Result<Map<String, Object>> updateUser(@PathVariable Integer userId, @RequestBody UserUpdateVo vo) {
+        log.info("UserController.updateUser 事件流: 进入, userId=" + userId + ", vo=" + vo);
+        Result<Map<String, Object>> result; // 事件流日志临时变量
+        Map<String, Object> data = service.updateUser(userId, vo.getName(), vo.getAge(), vo.getGender(),
+                vo.getEmail(), vo.getPassword(), vo.getClassId());
+        result = Result.success("用户更新成功", data);
+        log.info("UserController.updateUser 事件流: 返回, 结果: " + result);
         return result;
     }
 
@@ -79,6 +122,7 @@ public class UserController {
         map.put("age", user.getAge());
         map.put("gender", user.getGender());
         map.put("email", user.getEmail());
+        map.put("classId", user.getClassId());
         map.put("role", user.getRole());
         map.put("createTime", user.getCreateTime());
         result = map;

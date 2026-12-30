@@ -9,6 +9,7 @@ import com.python_language_education_agent.practice.entity.Practice;
 import com.python_language_education_agent.question.entity.QuestionBank;
 import com.python_language_education_agent.practice.entity.vo.SubmitAnswerVo;
 import com.python_language_education_agent.practice.entity.vo.PracticeCreateVo;
+import com.python_language_education_agent.practice.entity.vo.PracticeUpdateVo;
 
 import java.time.LocalDateTime;
 import java.time.format.DateTimeFormatter;
@@ -84,6 +85,47 @@ public class PracticeController {
         Result<Practice> result; // 事件流日志临时变量
         result = Result.success(practiceService.getPractice(practiceId));
         log.info("PracticeController.getPractice 事件流: 返回, 结果: " + result);
+        return result;
+    }
+
+    /**
+     * PUT /api/practices/{practiceId} — 更新练习（出题人/超管）
+     */
+    @PutMapping("/{practiceId}")
+    @RequireRole({2, 3})
+    public Result<Practice> updatePractice(@PathVariable Integer practiceId, @RequestBody PracticeUpdateVo vo) {
+        log.info("PracticeController.updatePractice 事件流: 进入, practiceId=" + practiceId + ", vo=" + vo);
+        Result<Practice> result; // 事件流日志临时变量
+        Practice patch = new Practice();
+        patch.setCourseId(vo.getCourseId());
+        patch.setPracticeName(vo.getPracticeName());
+        patch.setPracticeDescription(vo.getPracticeDescription());
+        patch.setQuestionIds(vo.getQuestionIds());
+        patch.setScore(vo.getScore());
+        patch.setStatus(vo.getStatus());
+        if (vo.getDeadline() != null && !vo.getDeadline().isEmpty()) {
+            patch.setDeadline(LocalDateTime.parse(vo.getDeadline(), DateTimeFormatter.ISO_DATE_TIME));
+        }
+        UserContext.CurrentUser user = UserContext.getCurrentUser();
+        result = Result.success("练习更新成功", practiceService.updatePractice(practiceId, patch,
+                user == null ? null : user.getUserId(), user == null ? null : user.getRole()));
+        log.info("PracticeController.updatePractice 事件流: 返回, 结果: " + result);
+        return result;
+    }
+
+    /**
+     * DELETE /api/practices/{practiceId} — 删除练习（出题人/超管，未发布才可删）
+     */
+    @DeleteMapping("/{practiceId}")
+    @RequireRole({2, 3})
+    public Result<Void> deletePractice(@PathVariable Integer practiceId) {
+        log.info("PracticeController.deletePractice 事件流: 进入, practiceId=" + practiceId);
+        Result<Void> result; // 事件流日志临时变量
+        UserContext.CurrentUser user = UserContext.getCurrentUser();
+        practiceService.deletePractice(practiceId,
+                user == null ? null : user.getUserId(), user == null ? null : user.getRole());
+        result = Result.success("练习已删除", null);
+        log.info("PracticeController.deletePractice 事件流: 返回, 结果: " + result);
         return result;
     }
 

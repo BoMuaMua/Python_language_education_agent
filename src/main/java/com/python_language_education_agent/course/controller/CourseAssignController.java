@@ -52,6 +52,19 @@ public class CourseAssignController {
     }
 
     /**
+     * 更新分配记录（更换教师或课程章节）
+     */
+    @PutMapping("/{assignId}")
+    public Result<Map<String, Object>> updateAssign(@PathVariable Integer assignId, @RequestBody CourseAssignVo vo) {
+        log.info("CourseAssignController.updateAssign 事件流: 进入, assignId=" + assignId + ", vo=" + vo);
+        Result<Map<String, Object>> result; // 事件流日志临时变量
+        Map<String, Object> data = service.updateAssign(assignId, vo.getTeacherId(), vo.getSectionId());
+        result = Result.success("分配更新成功", data);
+        log.info("CourseAssignController.updateAssign 事件流: 返回, 结果: " + result);
+        return result;
+    }
+
+    /**
      * 撤销分配
      */
     @DeleteMapping("/{assignId}")

@@ -27,6 +27,9 @@ public class User {
 
     private String email;
 
+    /** 归属班级 ID（可空） */
+    private Integer classId;
+
     private Integer role;
 
     private String password;

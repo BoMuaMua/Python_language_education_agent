@@ -223,6 +223,137 @@ public class WeekPlanService {
     // ==================== 私有方法 ====================
 
     /**
+     * 创建周计划（管理端）
+     */
+    public Map<String, Object> createPlan(Integer weekNo, String weekTitle, String description, Integer orderIndex) {
+        log.info("WeekPlanService.createPlan 事件流: 进入, weekNo=" + weekNo + ", weekTitle=" + weekTitle);
+        Map<String, Object> result; // 事件流日志临时变量
+        checkWeekNo(weekNo);
+        if (weekPlanMapper.findByWeekNo(weekNo) != null) {
+            throw new BusinessException(400, "该周号已存在周计划: weekNo=" + weekNo);
+        }
+        CourseWeekPlan plan = new CourseWeekPlan();
+        plan.setWeekNo(weekNo);
+        plan.setWeekTitle(weekTitle);
+        plan.setDescription(description);
+        plan.setOrderIndex(orderIndex != null ? orderIndex : weekNo);
+        plan.setCreateTime(LocalDateTime.now());
+        weekPlanMapper.insert(plan);
+        result = getWeekDetail(weekNo);
+        log.info("WeekPlanService.createPlan 事件流: 返回, 结果: " + result);
+        return result;
+    }
+
+    /**
+     * 更新周计划（管理端）
+     */
+    public Map<String, Object> updatePlan(Integer weekNo, String weekTitle, String description, Integer orderIndex) {
+        log.info("WeekPlanService.updatePlan 事件流: 进入, weekNo=" + weekNo + ", weekTitle=" + weekTitle);
+        Map<String, Object> result; // 事件流日志临时变量
+        checkWeekNo(weekNo);
+        CourseWeekPlan plan = weekPlanMapper.findByWeekNo(weekNo);
+        if (plan == null) {
+            throw new BusinessException(400, "周计划不存在: weekNo=" + weekNo);
+        }
+        if (weekTitle != null) {
+            plan.setWeekTitle(weekTitle);
+        }
+        if (description != null) {
+            plan.setDescription(description);
+        }
+        if (orderIndex != null) {
+            plan.setOrderIndex(orderIndex);
+        }
+        weekPlanMapper.update(plan);
+        result = getWeekDetail(weekNo);
+        log.info("WeekPlanService.updatePlan 事件流: 返回, 结果: " + result);
+        return result;
+    }
+
+    /**
+     * 删除周计划及其子任务（管理端）
+     */
+    public void deletePlan(Integer weekNo) {
+        log.info("WeekPlanService.deletePlan 事件流: 进入, weekNo=" + weekNo);
+        checkWeekNo(weekNo);
+        CourseWeekPlan plan = weekPlanMapper.findByWeekNo(weekNo);
+        if (plan == null) {
+            throw new BusinessException(400, "周计划不存在: weekNo=" + weekNo);
+        }
+        for (WeekSubtask st : subtaskMapper.findByPlanId(plan.getPlanId())) {
+            subtaskMapper.delete(st.getSubtaskId());
+        }
+        weekPlanMapper.delete(plan.getPlanId());
+        log.info("WeekPlanService.deletePlan 事件流: 返回, 结果: 已删除 weekNo=" + weekNo);
+    }
+
+    /**
+     * 批量覆盖某周子任务（管理端：先删后按数组顺序重建）
+     */
+    public Map<String, Object> saveSubtasks(Integer weekNo, List<Map<String, Object>> subtasks) {
+        log.info("WeekPlanService.saveSubtasks 事件流: 进入, weekNo=" + weekNo + ", 子任务数=" + (subtasks == null ? 0 : subtasks.size()));
+        Map<String, Object> result; // 事件流日志临时变量
+        checkWeekNo(weekNo);
+        CourseWeekPlan plan = weekPlanMapper.findByWeekNo(weekNo);
+        if (plan == null) {
+            throw new BusinessException(400, "周计划不存在: weekNo=" + weekNo);
+        }
+        if (subtasks == null || subtasks.isEmpty()) {
+            throw new BusinessException(400, "子任务列表不能为空");
+        }
+        for (WeekSubtask st : subtaskMapper.findByPlanId(plan.getPlanId())) {
+            subtaskMapper.delete(st.getSubtaskId());
+        }
+        int order = 1;
+        for (Map<String, Object> item : subtasks) {
+            String type = item.get("subtaskType") == null ? null : String.valueOf(item.get("subtaskType"));
+            if (type == null || type.isBlank()) {
+                throw new BusinessException(400, "第 " + order + " 条子任务类型不能为空");
+            }
+            boolean known = false;
+            for (String t : SUBTASK_TYPES) {
+                if (t.equals(type)) {
+                    known = true;
+                    break;
+                }
+            }
+            if (!known) {
+                throw new BusinessException(400, "子任务类型非法: " + type);
+            }
+            WeekSubtask st = new WeekSubtask();
+            st.setPlanId(plan.getPlanId());
+            st.setSubtaskType(type);
+            st.setTitle(item.get("title") == null ? null : String.valueOf(item.get("title")));
+            st.setContent(item.get("content") == null ? null : String.valueOf(item.get("content")));
+            st.setSortOrder(order);
+            Object required = item.get("required");
+            st.setRequired(required != null && "1".equals(String.valueOf(required)) ? 1 : 0);
+            st.setCreateTime(LocalDateTime.now());
+            subtaskMapper.insert(st);
+            order++;
+        }
+        result = getWeekDetail(weekNo);
+        log.info("WeekPlanService.saveSubtasks 事件流: 返回, 结果: 子任务数=" + (order - 1));
+        return result;
+    }
+
+    /**
+     * 删除单个子任务（管理端）
+     */
+    public void deleteSubtask(Integer subtaskId) {
+        log.info("WeekPlanService.deleteSubtask 事件流: 进入, subtaskId=" + subtaskId);
+        if (subtaskId == null) {
+            throw new BusinessException(400, "子任务 ID 不能为空");
+        }
+        WeekSubtask st = subtaskMapper.findBySubtaskId(subtaskId);
+        if (st == null) {
+            throw new BusinessException(404, "子任务不存在");
+        }
+        subtaskMapper.delete(subtaskId);
+        log.info("WeekPlanService.deleteSubtask 事件流: 返回, 结果: 已删除 subtaskId=" + subtaskId);
+    }
+
+    /**
      * 校验周号在 1-8 范围内，非法抛 BusinessException
      */
     private void checkWeekNo(Integer weekNo) {

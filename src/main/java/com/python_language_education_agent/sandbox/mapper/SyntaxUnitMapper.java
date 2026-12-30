@@ -84,14 +84,13 @@ public class SyntaxUnitMapper {
     public int delete(Integer unitId) {
         log.info("SyntaxUnitMapper.delete 事件流: 进入, unitId=" + unitId);
         int result; // 事件流日志临时变量
-        SyntaxUnit unit = findByUnitId(unitId);
-        if (unit == null) {
+        Record<SyntaxUnit, Integer> record = model.find(unitId);
+        if (record == null) {
             result = 0;
             log.info("SyntaxUnitMapper.delete 事件流: 返回, 结果: " + result);
             return result;
         }
-        Record<SyntaxUnit, Integer> record = model.newRecord().fillEntity(unit);
-        record.forceDelete();
+        record.delete();
         result = 1;
         log.info("SyntaxUnitMapper.delete 事件流: 返回, 结果: " + result);
         return result;

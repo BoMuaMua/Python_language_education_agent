@@ -47,6 +47,8 @@ public class SandboxService {
     private static final int EXEC_TIMEOUT_SECONDS = 8;
     /** 事件流日志临时变量: 输出截断标记 */
     private static final String TRUNCATED_MARK = "\n...[输出已截断]";
+    /** Python 解释器候选: 依次探测, 首个可执行的生效(兼容只有 python3 或只有 python 的服务器) */
+    private static final String[] PYTHON_CANDIDATES = { "python", "python3" };
 
     private final SandboxRunMapper runMapper;
     private final SyntaxUnitMapper unitMapper;
@@ -119,7 +121,7 @@ public class SandboxService {
             Files.write(scriptFile, run.getCodeContent().getBytes(StandardCharsets.UTF_8));
 
             // 2. 构建进程: python 临时文件绝对路径, 工作目录为临时目录
-            ProcessBuilder pb = new ProcessBuilder("python", scriptFile.toAbsolutePath().toString());
+            ProcessBuilder pb = new ProcessBuilder(resolvePythonCommand(), scriptFile.toAbsolutePath().toString());
             pb.redirectErrorStream(false);
             pb.directory(tempDir.toFile());
             // 3. 环境变量加固: 剔除含 PASSWORD/SECRET/TOKEN/KEY 的敏感键
@@ -212,6 +214,42 @@ public class SandboxService {
         }
 
         runMapper.update(run);
+    }
+
+    /**
+     * 探测可用的 Python 解释器命令: 依次尝试候选(python → python3),
+     * 以 --version 探活, 首个可执行的生效; 全部不可用时回退 "python" 由调用方报错。
+     * 兼容只装了 python3 的服务器(如 Debian/Ubuntu 容器), 结果缓存避免重复探测。
+     */
+    private volatile String resolvedPythonCommand;
+
+    private String resolvePythonCommand() {
+        if (resolvedPythonCommand != null) {
+            return resolvedPythonCommand;
+        }
+        synchronized (this) {
+            if (resolvedPythonCommand != null) {
+                return resolvedPythonCommand;
+            }
+            for (String candidate : PYTHON_CANDIDATES) {
+                try {
+                    Process probeProcess = new ProcessBuilder(candidate, "--version")
+                            .redirectErrorStream(true)
+                            .start();
+                    if (probeProcess.waitFor(5, TimeUnit.SECONDS) && probeProcess.exitValue() == 0) {
+                        resolvedPythonCommand = candidate;
+                        log.info("SandboxService.resolvePythonCommand 探测到可用解释器: " + candidate);
+                        return resolvedPythonCommand;
+                    }
+                    probeProcess.destroyForcibly();
+                } catch (Exception e) {
+                    log.warn("SandboxService.resolvePythonCommand 候选解释器 " + candidate + " 不可用: " + e.getMessage());
+                }
+            }
+            resolvedPythonCommand = PYTHON_CANDIDATES[0];
+            log.warn("SandboxService.resolvePythonCommand 未探测到可用 Python, 回退默认: " + resolvedPythonCommand);
+            return resolvedPythonCommand;
+        }
     }
 
     /**
@@ -386,7 +424,7 @@ public class SandboxService {
 
             try {
                 // 执行用户代码，与用例期望输出比对
-                ProcessBuilder pb = new ProcessBuilder("python", "-c", code);
+                ProcessBuilder pb = new ProcessBuilder(resolvePythonCommand(), "-c", code);
                 Process process = pb.start();
 
                 StringBuilder stdout = new StringBuilder();
@@ -451,6 +489,80 @@ public class SandboxService {
         redisUtil.putCache(CacheKeys.SANDBOX_UNITS, result);
         log.info("SandboxService.listUnits 事件流: 返回, 结果: " + result);
         return result;
+    }
+
+    /**
+     * 创建语法单元（管理端，废弃缓存）
+     */
+    public SyntaxUnit createUnit(String unitName, String lectureCard, String microTasks, String testCases, Integer orderIndex) {
+        log.info("SandboxService.createUnit 事件流: 进入, unitName=" + unitName + ", orderIndex=" + orderIndex);
+        SyntaxUnit result; // 事件流日志临时变量
+        if (unitName == null || unitName.isBlank()) {
+            throw new BusinessException("单元名称不能为空");
+        }
+        SyntaxUnit unit = new SyntaxUnit();
+        unit.setUnitName(unitName);
+        unit.setLectureCard(lectureCard);
+        unit.setMicroTasks(microTasks);
+        unit.setTestCases(testCases);
+        unit.setOrderIndex(orderIndex != null ? orderIndex : 0);
+        unitMapper.insert(unit);
+        // 写操作：废弃沙箱模块缓存，防止脏数据
+        redisUtil.evictByPrefix(CacheKeys.SANDBOX_PREFIX);
+        result = unitMapper.findByUnitId(unit.getUnitId());
+        log.info("SandboxService.createUnit 事件流: 返回, 结果: " + result);
+        return result;
+    }
+
+    /**
+     * 更新语法单元（管理端，废弃缓存）
+     */
+    public SyntaxUnit updateUnit(Integer unitId, String unitName, String lectureCard, String microTasks, String testCases, Integer orderIndex) {
+        log.info("SandboxService.updateUnit 事件流: 进入, unitId=" + unitId + ", unitName=" + unitName);
+        SyntaxUnit result; // 事件流日志临时变量
+        SyntaxUnit existing = unitMapper.findByUnitId(unitId);
+        if (existing == null) {
+            throw new BusinessException(404, "语法单元不存在");
+        }
+        if (unitName != null && !unitName.isBlank()) {
+            existing.setUnitName(unitName);
+        }
+        if (lectureCard != null) {
+            existing.setLectureCard(lectureCard);
+        }
+        if (microTasks != null) {
+            existing.setMicroTasks(microTasks);
+        }
+        if (testCases != null) {
+            existing.setTestCases(testCases);
+        }
+        if (orderIndex != null) {
+            existing.setOrderIndex(orderIndex);
+        }
+        unitMapper.update(existing);
+        // 写操作：废弃沙箱模块缓存，防止脏数据
+        redisUtil.evictByPrefix(CacheKeys.SANDBOX_PREFIX);
+        result = unitMapper.findByUnitId(unitId);
+        log.info("SandboxService.updateUnit 事件流: 返回, 结果: " + result);
+        return result;
+    }
+
+    /**
+     * 删除语法单元（管理端，废弃缓存）
+     */
+    public void deleteUnit(Integer unitId) {
+        log.info("SandboxService.deleteUnit 事件流: 进入, unitId=" + unitId);
+        if (unitId == null) {
+            throw new BusinessException("单元 ID 不能为空");
+        }
+        SyntaxUnit existing = unitMapper.findByUnitId(unitId);
+        if (existing == null) {
+            throw new BusinessException(404, "语法单元不存在");
+        }
+        unitMapper.delete(unitId);
+        // 写操作：废弃沙箱模块缓存，防止脏数据
+        redisUtil.evictByPrefix(CacheKeys.SANDBOX_PREFIX);
+        log.info("SandboxService.deleteUnit 事件流: 返回, 结果: 已删除 unitId=" + unitId);
     }
 
     /**

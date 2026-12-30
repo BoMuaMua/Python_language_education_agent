@@ -117,4 +117,21 @@ public class PracticeMapper {
         log.info("PracticeMapper.findAll 事件流: 返回, 结果: " + result);
         return result;
     }
+    /**
+     * 删除练习
+     */
+    public int delete(Integer practiceId) {
+        log.info("PracticeMapper.delete 事件流: 进入, practiceId=" + practiceId);
+        int result; // 事件流日志临时变量
+        Record<Practice, Integer> record = model.find(practiceId);
+        if (record == null) {
+            result = 0;
+            log.info("PracticeMapper.delete 事件流: 返回, 结果: " + result);
+            return result;
+        }
+        record.delete();
+        result = 1;
+        log.info("PracticeMapper.delete 事件流: 返回, 结果: " + result);
+        return result;
+}
 }

@@ -8,6 +8,7 @@ import com.python_language_education_agent.sandbox.entity.SandboxRun;
 import com.python_language_education_agent.sandbox.entity.SyntaxUnit;
 import com.python_language_education_agent.sandbox.entity.vo.CodeCheckVo;
 import com.python_language_education_agent.sandbox.entity.vo.RunCodeVo;
+import com.python_language_education_agent.sandbox.entity.vo.SyntaxUnitSaveVo;
 import com.python_language_education_agent.sandbox.entity.vo.VerifyCodeVo;
 import com.python_language_education_agent.sandbox.service.SandboxService;
 import com.python_language_education_agent.sandbox.service.ToolWhitelistService;
@@ -132,6 +133,48 @@ public class SandboxController {
         Result<Map<String, Object>> result; // 事件流日志临时变量
         result = Result.success(service.verifyMicroTask(unitId, vo.getCode()));
         log.info("SandboxController.verifyMicroTask 事件流: 返回, 结果: " + result);
+        return result;
+    }
+
+    /**
+     * POST /api/sandbox/units — 创建语法单元（超管）
+     */
+    @PostMapping("/units")
+    @RequireRole({3})
+    public Result<Map<String, Object>> createUnit(@RequestBody SyntaxUnitSaveVo vo) {
+        log.info("SandboxController.createUnit 事件流: 进入, unitName=" + vo.getUnitName());
+        Result<Map<String, Object>> result; // 事件流日志临时变量
+        SyntaxUnit unit = service.createUnit(vo.getUnitName(), vo.getLectureCard(), vo.getMicroTasks(), vo.getTestCases(), vo.getOrderIndex());
+        result = Result.success("语法单元创建成功", toUnitMap(unit));
+        log.info("SandboxController.createUnit 事件流: 返回, 结果: " + result);
+        return result;
+    }
+
+    /**
+     * PUT /api/sandbox/units/{unitId} — 更新语法单元（超管）
+     */
+    @PutMapping("/units/{unitId}")
+    @RequireRole({3})
+    public Result<Map<String, Object>> updateUnit(@PathVariable Integer unitId, @RequestBody SyntaxUnitSaveVo vo) {
+        log.info("SandboxController.updateUnit 事件流: 进入, unitId=" + unitId + ", unitName=" + vo.getUnitName());
+        Result<Map<String, Object>> result; // 事件流日志临时变量
+        SyntaxUnit unit = service.updateUnit(unitId, vo.getUnitName(), vo.getLectureCard(), vo.getMicroTasks(), vo.getTestCases(), vo.getOrderIndex());
+        result = Result.success("语法单元更新成功", toUnitMap(unit));
+        log.info("SandboxController.updateUnit 事件流: 返回, 结果: " + result);
+        return result;
+    }
+
+    /**
+     * DELETE /api/sandbox/units/{unitId} — 删除语法单元（超管）
+     */
+    @DeleteMapping("/units/{unitId}")
+    @RequireRole({3})
+    public Result<Void> deleteUnit(@PathVariable Integer unitId) {
+        log.info("SandboxController.deleteUnit 事件流: 进入, unitId=" + unitId);
+        Result<Void> result; // 事件流日志临时变量
+        service.deleteUnit(unitId);
+        result = Result.success("语法单元已删除", null);
+        log.info("SandboxController.deleteUnit 事件流: 返回, 结果: " + result);
         return result;
     }
 

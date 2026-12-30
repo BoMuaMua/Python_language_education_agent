@@ -90,6 +90,45 @@ public class CourseAssignService {
     }
 
     /**
+     * 更新分配记录（更换教师或课程章节）
+     */
+    public Map<String, Object> updateAssign(Integer assignId, Integer teacherId, Integer sectionId) {
+        log.info("CourseAssignService.updateAssign 事件流: 进入, assignId=" + assignId + ", teacherId=" + teacherId + ", sectionId=" + sectionId);
+        Map<String, Object> result; // 事件流日志临时变量
+        if (assignId == null) {
+            throw new BusinessException("分配 ID 不能为空");
+        }
+        if (teacherId == null || sectionId == null) {
+            throw new BusinessException("教师 ID 和课程章节 ID 不能为空");
+        }
+        CourseAssign assign = assignMapper.findByAssignId(assignId);
+        if (assign == null) {
+            throw new BusinessException(404, "分配记录不存在");
+        }
+        User teacher = userMapper.findById(teacherId);
+        if (teacher == null) {
+            throw new BusinessException(404, "教师不存在");
+        }
+        if (teacher.getRole() != 2) {
+            throw new BusinessException("该用户不是教师角色");
+        }
+        CourseSection section = sectionMapper.findBySectionId(sectionId);
+        if (section == null) {
+            throw new BusinessException(404, "课程章节不存在");
+        }
+        CourseAssign existing = assignMapper.findByTeacherAndSection(teacherId, sectionId);
+        if (existing != null && !existing.getAssignId().equals(assignId)) {
+            throw new BusinessException("该教师已分配此课程章节");
+        }
+        assign.setTeacherId(teacherId);
+        assign.setSectionId(sectionId);
+        assignMapper.update(assign);
+        result = toMap(assignMapper.findByAssignId(assignId), teacher.getName(), section.getSectionName());
+        log.info("CourseAssignService.updateAssign 事件流: 返回, 结果: " + result);
+        return result;
+    }
+
+    /**
      * 撤销分配
      */
     public void unassignCourse(Integer assignId) {

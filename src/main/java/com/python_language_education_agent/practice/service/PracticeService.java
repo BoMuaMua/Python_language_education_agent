@@ -78,6 +78,77 @@ public class PracticeService {
     }
 
     /**
+     * 更新练习（仅出题人或超管可改；已发布练习不允许改题目列表）
+     */
+    public Practice updatePractice(Integer practiceId, Practice patch, Integer currentUserId, Integer currentRole) {
+        log.info("PracticeService.updatePractice 事件流: 进入, practiceId=" + practiceId + ", currentUserId=" + currentUserId);
+        Practice result; // 事件流日志临时变量
+        Practice existing = practiceMapper.findByPracticeId(practiceId);
+        if (existing == null) {
+            throw new BusinessException(404, "练习不存在");
+        }
+        boolean isOwner = currentUserId != null && currentUserId.equals(existing.getQuestionSetter());
+        boolean isSuperAdmin = currentRole != null && currentRole == 3;
+        if (!isOwner && !isSuperAdmin) {
+            throw new BusinessException(403, "只能修改自己创建的练习");
+        }
+        if (existing.getStatus() != null && existing.getStatus() == 1
+                && patch.getQuestionIds() != null && !patch.getQuestionIds().equals(existing.getQuestionIds())) {
+            throw new BusinessException("已发布练习不允许修改题目列表");
+        }
+        if (patch.getPracticeName() != null && !patch.getPracticeName().isBlank()) {
+            existing.setPracticeName(patch.getPracticeName());
+        }
+        if (patch.getCourseId() != null) {
+            existing.setCourseId(patch.getCourseId());
+        }
+        if (patch.getPracticeDescription() != null) {
+            existing.setPracticeDescription(patch.getPracticeDescription());
+        }
+        if (patch.getQuestionIds() != null && !patch.getQuestionIds().isBlank()) {
+            existing.setQuestionIds(patch.getQuestionIds());
+        }
+        if (patch.getScore() != null) {
+            existing.setScore(patch.getScore());
+        }
+        if (patch.getStatus() != null) {
+            existing.setStatus(patch.getStatus());
+        }
+        if (patch.getDeadline() != null) {
+            existing.setDeadline(patch.getDeadline());
+        }
+        practiceMapper.update(existing);
+        // 写操作：废弃练习模块缓存，防止脏数据
+        redisUtil.evictByPrefix(CacheKeys.PRACTICE_PREFIX);
+        result = practiceMapper.findByPracticeId(practiceId);
+        log.info("PracticeService.updatePractice 事件流: 返回, 结果: " + result);
+        return result;
+    }
+
+    /**
+     * 删除练习（仅出题人或超管可删；已发布练习不允许删除）
+     */
+    public void deletePractice(Integer practiceId, Integer currentUserId, Integer currentRole) {
+        log.info("PracticeService.deletePractice 事件流: 进入, practiceId=" + practiceId + ", currentUserId=" + currentUserId);
+        Practice existing = practiceMapper.findByPracticeId(practiceId);
+        if (existing == null) {
+            throw new BusinessException(404, "练习不存在");
+        }
+        boolean isOwner = currentUserId != null && currentUserId.equals(existing.getQuestionSetter());
+        boolean isSuperAdmin = currentRole != null && currentRole == 3;
+        if (!isOwner && !isSuperAdmin) {
+            throw new BusinessException(403, "只能删除自己创建的练习");
+        }
+        if (existing.getStatus() != null && existing.getStatus() == 1) {
+            throw new BusinessException("已发布练习不允许删除");
+        }
+        practiceMapper.delete(practiceId);
+        // 写操作：废弃练习模块缓存，防止脏数据
+        redisUtil.evictByPrefix(CacheKeys.PRACTICE_PREFIX);
+        log.info("PracticeService.deletePractice 事件流: 返回, 结果: 已删除 practiceId=" + practiceId);
+    }
+
+    /**
      * 练习详情
      */
     public Practice getPractice(Integer practiceId) {

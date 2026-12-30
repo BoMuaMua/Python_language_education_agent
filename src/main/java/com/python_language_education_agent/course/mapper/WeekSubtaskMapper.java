@@ -54,4 +54,47 @@ public class WeekSubtaskMapper {
         log.info("WeekSubtaskMapper.findByPlanId 事件流: 返回, 结果: " + result);
         return result;
     }
+
+    /**
+     * 插入子任务，返回生成的主键
+     */
+    public Integer insert(WeekSubtask subtask) {
+        log.info("WeekSubtaskMapper.insert 事件流: 进入, subtask=" + subtask);
+        Integer result; // 事件流日志临时变量
+        Record<WeekSubtask, Integer> record = model.create(subtask);
+        // create() 自动回填主键到实体
+        result = record.getEntity().getSubtaskId();
+        log.info("WeekSubtaskMapper.insert 事件流: 返回, 结果: " + result);
+        return result;
+    }
+
+    /**
+     * 更新子任务（按主键）
+     */
+    public int update(WeekSubtask subtask) {
+        log.info("WeekSubtaskMapper.update 事件流: 进入, subtask=" + subtask);
+        int result; // 事件流日志临时变量
+        Record<WeekSubtask, Integer> record = model.update(subtask);
+        result = record != null ? 1 : 0;
+        log.info("WeekSubtaskMapper.update 事件流: 返回, 结果: " + result);
+        return result;
+    }
+
+    /**
+     * 删除子任务
+     */
+    public int delete(Integer subtaskId) {
+        log.info("WeekSubtaskMapper.delete 事件流: 进入, subtaskId=" + subtaskId);
+        int result; // 事件流日志临时变量
+        Record<WeekSubtask, Integer> record = model.find(subtaskId);
+        if (record == null) {
+            result = 0;
+            log.info("WeekSubtaskMapper.delete 事件流: 返回, 结果: " + result);
+            return result;
+        }
+        record.delete();
+        result = 1;
+        log.info("WeekSubtaskMapper.delete 事件流: 返回, 结果: " + result);
+        return result;
+}
 }
