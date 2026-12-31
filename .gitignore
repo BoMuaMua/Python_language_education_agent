@@ -38,3 +38,6 @@ config/app-config.json
 
 # Node
 node_modules/
+
+# 个人待办清单(不进仓库)
+TODO.md
